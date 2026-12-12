@@ -1,8 +1,15 @@
-# Excelsior Asistente · Fase 0: el robot vive
+# Excelsior Asistente
+
+Fases hechas: **0** (el robot vive) y **1** (conectado a Excelsior). La Fase 1 está explicada al final.
+
+# Fase 0: el robot vive
 
 Qué hace ahora: el robot Chip aparece en tu escritorio, sin ventana alrededor, siempre por encima del resto. Flota, parpadea, lo arrastras con el ratón y recuerda dónde lo dejaste. Tiene un icono junto al reloj de Windows para ocultarlo o salir. Cuando lo instalas, arranca solo al encender el PC. Todavía no tiene IA ni conexión con Excelsior: eso llega en las fases 1 a 3.
 
-## 1. Preparar tu PC (una sola vez)
+## 1. Preparar tu PC
+
+Primero descomprime el código en su propia carpeta (por ejemplo `C:\Users\frank\excelsior-asistente`) y abre la terminal **dentro de esa carpeta**. Los comandos de npm buscan el `package.json` en la carpeta donde estás.
+ (una sola vez)
 
 1. **Node.js**: ya lo tienes por Excelsior.
 2. **Microsoft C++ Build Tools**: descarga el instalador de "Build Tools para Visual Studio" y marca la carga de trabajo **"Desarrollo para el escritorio con C++"** (en inglés, *Desktop development with C++*). Rust lo necesita para crear el `.exe`.
@@ -110,6 +117,84 @@ En Rust verás `let _ = ventana.hide();`. Significa "intenta ocultarla y, si fal
 - **El robot coge el foco al hacer clic.** Normal por ahora: cuando lo pulsas, la ventana en la que escribías deja de estar activa. Lo ajustaremos si molesta.
 - **La zona transparente alrededor del robot bloquea clics** (es un rectángulo de 200 x 170 px). Es pequeño; si molesta, en una fase posterior se hace que los clics la atraviesen.
 
-## 6. Siguiente fase
+# Fase 1: conectado a Excelsior
 
-Fase 1: iniciar sesión con tu cuenta de Excelsior (Supabase) y mostrar Las 3 de hoy y el próximo recordatorio.
+Qué hace: haces **clic** en Chip (sin arrastrar) y se abre un bocadillo encima. La primera vez te pide entrar con tu cuenta de Excelsior: email y código, igual que en la web. Después enseña **Las 3 de hoy** y **los recordatorios de hoy**. Cuando un recordatorio llega a su hora, sale un aviso de Windows, Chip se agita con un "!" y se abre el bocadillo. Si cambias algo en la web, el robot se entera solo.
+
+**El robot solo lee, nunca escribe.** Así es imposible que estropee tu partida. Escribir (marcar misiones, crear recordatorios) llegará más adelante y con cuidado.
+
+## Cómo guarda Excelsior tus datos (lo que descubrí leyendo su código)
+
+La web no usa una tabla por cada cosa: guarda **toda tu partida como un único JSON** en la tabla `saves`, una fila por usuario. Dentro de ese JSON están `quests` (misiones), `priorities` (Las 3 de hoy, por día), `reminders`, `events`, `activeTimer` (el pomodoro en curso)…
+
+Cuando la web guarda, manda un aviso diminuto por un canal de *Realtime* cuyo nombre sale de tu id y tu email. El robot calcula el mismo nombre y escucha ese canal.
+
+## Archivos nuevos
+
+```
+src/excelsior/config.ts       ← dirección y clave PÚBLICA de Supabase (las mismas que la web)
+src/excelsior/cliente.ts      ← entrar con email+código, leer la partida, escuchar cambios
+src/excelsior/partida.ts      ← tipos y cálculos: Las 3 de hoy, recordatorios de hoy, vencidos
+src/excelsior/useExcelsior.ts ← hook que junta sesión + partida + recarga automática
+src/componentes/Login.tsx     ← formulario de 2 pasos
+src/componentes/Panel.tsx     ← el bocadillo con tus datos
+src/avisos.ts                 ← notificaciones de Windows y memoria de lo ya avisado
+src/ventana.ts                ← agranda/encoge la ventana al abrir/cerrar el bocadillo
+```
+
+## Explicación paso a paso
+
+### ¿Por qué la clave de Supabase puede estar en el código?
+
+La `anon key` es pública a propósito; la web también la lleva. Lo que protege tus datos son las **reglas por fila (RLS)**: Supabase solo deja leer la fila de `saves` cuyo `user_id` es el de quien ha iniciado sesión. Sin tu código del correo, nadie lee nada. La clave que **nunca** puede ir en una app es la `service_role`.
+
+### `cliente.ts`
+
+- `enviarCodigo` usa `shouldCreateUser: false`: desde el robot no se pueden crear cuentas, solo entrar en una que ya existe.
+- `leerPartida` hace `select("state")` en `saves` filtrando por tu `user_id`, y `maybeSingle()` porque esperamos una fila o ninguna.
+- `escucharCambios` se suscribe al canal y, cuando llega el evento `saved`, vuelve a leer.
+
+### `partida.ts`: funciones puras
+
+Son funciones que reciben datos y devuelven datos, sin tocar internet ni la pantalla. Así son fáciles de entender y de probar.
+
+- `claveDia` convierte una fecha en `"2026-12-12"`, el mismo formato que Excelsior.
+- `lasTresDeHoy` busca los ids de hoy en `priorities` y los cambia por las misiones de verdad. El `.filter(...)` quita las que borraste.
+- `momento` junta `day` y `time` en una fecha. Sin la `Z` final, JavaScript la entiende como **hora local**.
+- `recordatoriosVencidos`: los de hoy, sin hacer, cuya hora ya pasó.
+
+### `useExcelsior.ts`: un hook propio
+
+Un *hook* es una función de React que guarda estado y reacciona a cambios. Este hace tres cosas:
+
+1. Recupera la sesión guardada al arrancar, para que no tengas que entrar cada vez.
+2. Cuando hay sesión, lee la partida.
+3. Escucha el canal y, por si se pierde algún aviso, vuelve a leer cada 5 minutos.
+
+### `App.tsx`: el reloj y el vigilante
+
+- Un **reloj** actualiza `ahora` cada 30 segundos. También sirve para que a medianoche cambien Las 3 de hoy.
+- El **vigilante** es un `useEffect` que se ejecuta con cada tic. Busca recordatorios vencidos que aún no se han avisado y, para cada uno, manda la notificación, lo apunta como avisado y abre el bocadillo.
+- Lo avisado se guarda con la clave `id@día T hora`. Si cambias la hora en la web, vuelve a avisar.
+
+### `Personaje.tsx`: ¿clic o arrastre?
+
+Antes, al pulsar, empezaba a arrastrar enseguida y no había forma de hacer clic. Ahora se apunta dónde pulsaste. Si el ratón se mueve más de 4 px con el botón pulsado, es arrastre. Si sueltas sin moverte, es clic.
+
+### `ventana.ts`
+
+Al abrir el bocadillo, la ventana pasa de 200 x 170 a 320 x 470 y se mueve hacia arriba lo mismo que crece. Así el robot se queda donde estaba. `scaleFactor` tiene en cuenta el zoom de Windows (125 %, 150 %…).
+
+### Permisos nuevos (`capabilities/default.json`)
+
+`allow-set-size` y `allow-set-position` sirven para cambiar el tamaño de la ventana, y `notification:default` para los avisos.
+
+## Límites conocidos
+
+- La sesión se guarda en el almacenamiento interno del robot, no en el llavero de Windows. Para una app solo tuya en tu PC es razonable; lo mejoraremos antes de compartirla.
+- Los recordatorios sin hora no avisan: solo salen en la lista.
+- Si el PC está apagado a la hora del recordatorio, avisa al encenderlo (si sigue siendo el mismo día).
+
+## Siguiente fase
+
+Fase 2: iniciar y parar el Deep Work de Excelsior desde Chip. Es la primera vez que el robot **escribirá** en tu partida, así que lo haremos con cuidado para no chocar con la web.

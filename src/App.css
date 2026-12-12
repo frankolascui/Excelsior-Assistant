@@ -1,4 +1,4 @@
-/* Todo transparente: solo se ve el personaje, no una ventana. */
+/* Todo transparente: solo se ve el personaje (y el panel cuando lo abres). */
 html,
 body,
 #root {
@@ -8,14 +8,30 @@ body,
   overflow: hidden;
   background: transparent;
   user-select: none;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
 }
 
+/* Columna: panel arriba, robot abajo. */
 .escenario {
   width: 100%;
   height: 100%;
   display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+/* ---------- Robot ---------- */
+
+.personaje-caja {
+  position: relative;
+  height: 170px;
+  width: 200px;
+  display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .personaje {
@@ -24,20 +40,125 @@ body,
   animation: flotar 3s ease-in-out infinite;
 }
 
-/* Sube y baja 4 píxeles, como si respirara. */
+.personaje.alerta {
+  animation: agitarse 0.5s ease-in-out infinite;
+}
+
+.exclamacion {
+  position: absolute;
+  top: 6px;
+  right: 22px;
+  background: #f0a93c;
+  color: #1a0b29;
+  font-weight: 800;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+}
+
 @keyframes flotar {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes agitarse {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+
+/* ---------- Panel (bocadillo) ---------- */
+
+.panel {
+  width: 300px;
+  max-height: 290px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: #1a0b29;
+  color: #ece6f5;
+  border: 2px solid #424c6e;
+  border-radius: 10px;
+  user-select: text;
+}
+
+.panel-seccion + .panel-seccion {
+  margin-top: 10px;
+}
+
+.panel h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #f0a93c;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel li {
+  padding: 2px 0;
+}
+
+.panel li.hecha {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.suave {
+  margin: 2px 0;
+  color: #a79fb8;
+}
+
+.aviso {
+  border: 1px solid #f0a93c;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.panel input {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid #424c6e;
+  background: #0e0718;
+  color: inherit;
+}
+
+.panel button {
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #f0a93c;
+  color: #1a0b29;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.panel button.enlace {
+  background: none;
+  color: #a79fb8;
+  font-weight: 400;
+  text-decoration: underline;
+  padding: 2px 4px;
+}
+
+.panel-botones {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
 }
 
 .error {
-  color: white;
-  background: #a00;
-  font: 12px sans-serif;
-  padding: 4px;
+  color: #ff8a8a;
+  margin: 4px 0;
 }

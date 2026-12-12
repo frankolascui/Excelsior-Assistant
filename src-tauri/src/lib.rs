@@ -1,6 +1,7 @@
 // Parte nativa (Rust) del asistente.
 // Aquí solo hacemos lo que la web no puede: el icono de la bandeja,
-// arrancar con Windows, recordar la posición y evitar dos copias abiertas.
+// arrancar con Windows, recordar la posición, evitar dos copias abiertas
+// y mandar avisos de Windows.
 
 use tauri::{
     menu::{Menu, MenuItem},
@@ -16,7 +17,14 @@ pub fn run() {
             mostrar(app);
         }))
         // 2. Guarda la posición de la ventana al cerrar y la recupera al abrir.
-        .plugin(tauri_plugin_window_state::Builder::new().build())
+        //    Solo la posición: el tamaño cambia al abrir el panel y no queremos recordarlo.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(tauri_plugin_window_state::StateFlags::POSITION)
+                .build(),
+        )
+        // 4. Avisos de Windows para los recordatorios.
+        .plugin(tauri_plugin_notification::init())
         // 3. Permite registrarse para arrancar con Windows.
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
