@@ -139,7 +139,7 @@ src/excelsior/useExcelsior.ts ← hook que junta sesión + partida + recarga aut
 src/componentes/Login.tsx     ← formulario de 2 pasos
 src/componentes/Panel.tsx     ← el bocadillo con tus datos
 src/avisos.ts                 ← notificaciones de Windows y memoria de lo ya avisado
-src/ventana.ts                ← agranda/encoge la ventana al abrir/cerrar el bocadillo
+src/atravesable.ts            ← deja pasar los clics por las zonas transparentes
 ```
 
 ## Explicación paso a paso
@@ -181,17 +181,20 @@ Un *hook* es una función de React que guarda estado y reacciona a cambios. Este
 
 Antes, al pulsar, empezaba a arrastrar enseguida y no había forma de hacer clic. Ahora se apunta dónde pulsaste. Si el ratón se mueve más de 4 px con el botón pulsado, es arrastre. Si sueltas sin moverte, es clic.
 
-### `ventana.ts`
+### `atravesable.ts`
 
-Al abrir el bocadillo, la ventana pasa de 200 x 170 a 320 x 470 y se mueve hacia arriba lo mismo que crece. Así el robot se queda donde estaba. `scaleFactor` tiene en cuenta el zoom de Windows (125 %, 150 %…).
+La ventana mide siempre 320 x 470, lo justo para el robot y el bocadillo. Al principio la agrandábamos al abrir el bocadillo, pero Windows mueve y cambia el tamaño en dos pasos, y el robot daba un salto.
+
+Ahora, 20 veces por segundo, se mira dónde está el ratón (`cursorPosition`). Con `document.elementFromPoint` se comprueba si está encima del robot o del bocadillo. Si lo está, la ventana acepta clics. Si no, `setIgnoreCursorEvents(true)` hace que los clics atraviesen la ventana hasta lo que hay detrás.
 
 ### Permisos nuevos (`capabilities/default.json`)
 
-`allow-set-size` y `allow-set-position` sirven para cambiar el tamaño de la ventana, y `notification:default` para los avisos.
+`allow-set-ignore-cursor-events` sirve para dejar pasar los clics, y `notification:default` para los avisos.
 
 ## Límites conocidos
 
 - La sesión se guarda en el almacenamiento interno del robot, no en el llavero de Windows. Para una app solo tuya en tu PC es razonable; lo mejoraremos antes de compartirla.
+- En modo `tauri dev`, Windows puede no enseñar los avisos: solo funcionan bien con la app instalada.
 - Los recordatorios sin hora no avisan: solo salen en la lista.
 - Si el PC está apagado a la hora del recordatorio, avisa al encenderlo (si sigue siendo el mismo día).
 

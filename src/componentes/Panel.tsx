@@ -10,9 +10,10 @@ type Props = {
   alEntendido: () => void;
   alRecargar: () => void;
   alProbarAviso: () => void;
+  estadoAviso: string | null;
 };
 
-export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar, alProbarAviso }: Props) {
+export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar, alProbarAviso, estadoAviso }: Props) {
   if (error) return <div className="panel-seccion"><p className="error">{error}</p></div>;
   if (!partida) return <div className="panel-seccion"><p className="suave">Leyendo tu partida…</p></div>;
 
@@ -58,6 +59,8 @@ export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar,
           <p className="suave">Próximo: {proximoOtroDia.day} {proximoOtroDia.time} · {proximoOtroDia.title}</p>
         )}
       </div>
+
+      {estadoAviso && <p className="suave">{estadoAviso}</p>}
 
       <div className="panel-botones">
         <button className="enlace" onClick={alRecargar}>Actualizar</button>

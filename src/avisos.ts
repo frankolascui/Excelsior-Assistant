@@ -25,8 +25,15 @@ function leer(): string[] {
   }
 }
 
-export async function notificar(nombre: string, r: Recordatorio) {
-  let permiso = await isPermissionGranted();
-  if (!permiso) permiso = (await requestPermission()) === "granted";
-  if (permiso) sendNotification({ title: `${nombre} te recuerda`, body: r.title });
+/** Manda el aviso de Windows. Devuelve un texto que explica qué pasó (útil para depurar). */
+export async function notificar(nombre: string, r: Recordatorio): Promise<string> {
+  try {
+    let permiso = await isPermissionGranted();
+    if (!permiso) permiso = (await requestPermission()) === "granted";
+    if (!permiso) return "Windows no da permiso para avisos.";
+    sendNotification({ title: `${nombre} te recuerda`, body: r.title });
+    return "Aviso enviado. Si no lo ves, revisa las notificaciones de Windows.";
+  } catch (e) {
+    return `No se pudo avisar: ${String(e)}`;
+  }
 }
