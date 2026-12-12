@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cargarAvatar, type Avatar } from "./avatar";
 import { Personaje } from "./componentes/Personaje";
 import { Panel } from "./componentes/Panel";
@@ -42,10 +42,24 @@ export default function App() {
     abrirPanel(true);
   }, [partida, ahora, avatar]);
 
-  const abrirPanel = (abrir: boolean) => {
-    if (abrir === abierto) return;
-    setAbierto(abrir);
-    ajustarVentana(abrir);
+  // Windows no puede mover y cambiar el tamaño a la vez: son dos pasos, y entre uno y otro
+  // el robot daba un salto. Truco: lo hacemos invisible un instante, cambiamos la ventana
+  // y lo volvemos a enseñar ya colocado. Como la ventana es transparente, no se nota.
+  const cambiando = useRef(false);
+  const abrirPanel = async (abrir: boolean) => {
+    if (abrir === abierto || cambiando.current) return;
+    cambiando.current = true;
+    document.body.style.opacity = "0";
+    if (abrir) {
+      await ajustarVentana(true); // primero la ventana grande…
+      setAbierto(true); // …y luego el bocadillo
+    } else {
+      setAbierto(false); // primero quitamos el bocadillo…
+      await ajustarVentana(false); // …y luego la ventana pequeña
+    }
+    // Esperamos a que React pinte el cambio antes de volver a enseñarlo.
+    requestAnimationFrame(() => requestAnimationFrame(() => (document.body.style.opacity = "1")));
+    cambiando.current = false;
   };
 
   if (!avatar) return null;
@@ -62,6 +76,7 @@ export default function App() {
               alertas={alertas}
               alEntendido={() => setAlertas([])}
               alRecargar={recargar}
+              alProbarAviso={() => notificar(avatar.nombre, { id: "prueba", title: "Esto es un aviso de prueba" })}
             />
           ) : (
             <Login />

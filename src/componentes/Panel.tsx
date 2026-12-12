@@ -9,9 +9,10 @@ type Props = {
   alertas: Recordatorio[];
   alEntendido: () => void;
   alRecargar: () => void;
+  alProbarAviso: () => void;
 };
 
-export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar }: Props) {
+export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar, alProbarAviso }: Props) {
   if (error) return <div className="panel-seccion"><p className="error">{error}</p></div>;
   if (!partida) return <div className="panel-seccion"><p className="suave">Leyendo tu partida…</p></div>;
 
@@ -60,6 +61,7 @@ export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar 
 
       <div className="panel-botones">
         <button className="enlace" onClick={alRecargar}>Actualizar</button>
+        <button className="enlace" onClick={alProbarAviso}>Probar aviso</button>
         <button className="enlace" onClick={() => cerrarSesion()}>Cerrar sesión</button>
       </div>
     </>
