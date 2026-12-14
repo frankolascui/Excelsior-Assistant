@@ -208,7 +208,7 @@ Chip necesita una **función de servidor** en tu Supabase, porque es la única q
 
 1. **Clave de Gemini.** Entra en https://aistudio.google.com/apikey con tu cuenta de Google y pulsa "Create API key". Cópiala y no se la pases a nadie.
 2. **Secretos en Supabase.** En https://supabase.com/dashboard, abre el proyecto de Excelsior. Ve a **Edge Functions → Secrets** y añade dos:
-   - `GEMINI_API_KEY` = la clave del paso 1
+   - `CHIP_GEMINI_API_KEY` = la clave del paso 1 (si no la pones, Chip usa `GEMINI_API_KEY`, la de Academy, si existe)
    - `CHIP_EMAILS` = tu email de Excelsior (solo esas cuentas podrán usar a Chip y gastar tu cuota)
 3. **Crear la función.** En **Edge Functions**, crea una función nueva desde el editor del navegador y llámala exactamente `chip-chat`. Borra el código de ejemplo, pega el contenido de `supabase/functions/chip-chat/index.ts` y despliégala.
 4. Abre Chip, ve a **Hablar** y escribe "hola".

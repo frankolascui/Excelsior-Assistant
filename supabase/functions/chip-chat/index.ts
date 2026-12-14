@@ -50,8 +50,9 @@ Deno.serve(async (req) => {
   }));
 
   // 4. Llamamos a Gemini con la clave secreta.
-  const clave = Deno.env.get("GEMINI_API_KEY");
-  if (!clave) return responder({ error: "Falta el secreto GEMINI_API_KEY en Supabase" }, 500);
+  // Usa una clave propia de Chip si existe; si no, la misma que Academy.
+  const clave = Deno.env.get("CHIP_GEMINI_API_KEY") ?? Deno.env.get("GEMINI_API_KEY");
+  if (!clave) return responder({ error: "Falta el secreto CHIP_GEMINI_API_KEY (o GEMINI_API_KEY) en Supabase" }, 500);
   const modelo = modo === "coffee" ? MODELOS.coffee : MODELOS.chat;
 
   const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
