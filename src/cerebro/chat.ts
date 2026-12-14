@@ -17,6 +17,9 @@ export async function preguntar(sistema: string, mensajes: Mensaje[], modo: "cha
     } catch {
       /* sin detalle */
     }
+    if (error.name === "FunctionsFetchError") {
+      detalle = "no llego a la función chip-chat. Comprueba en Supabase que se llama exactamente así y que está desplegada.";
+    }
     throw new Error(detalle);
   }
   return (data as { texto: string }).texto;

@@ -12,10 +12,18 @@ const MODELOS = {
   coffee: "gemini-flash-latest", // algo más listo, para planificar el día
 };
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// CORS: el robot es como una web en otro dominio; el navegador interno solo deja leer
+// la respuesta si la función dice explícitamente "te dejo". Aceptamos cualquier cabecera
+// que pida el cliente, para que una versión nueva de supabase-js no lo rompa.
+let CORS: Record<string, string> = {};
+function prepararCors(req: Request) {
+  CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers":
+      req.headers.get("Access-Control-Request-Headers") ?? "authorization, x-client-info, apikey, content-type",
+  };
+}
 
 const responder = (cuerpo: unknown, estado = 200) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -23,8 +31,18 @@ const responder = (cuerpo: unknown, estado = 200) =>
 type Mensaje = { rol: "usuario" | "chip"; texto: string };
 
 Deno.serve(async (req) => {
+  prepararCors(req);
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    return await atender(req);
+  } catch (e) {
+    // Si algo explota, devolvemos el error CON las cabeceras CORS (si no, el robot solo ve "Failed to send").
+    console.error(e);
+    return responder({ error: `Error en la función: ${String(e)}` }, 500);
+  }
+});
 
+async function atender(req: Request): Promise<Response> {
   // 1. ¿Quién llama? Comprobamos la sesión con el token que manda el robot.
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
@@ -68,4 +86,4 @@ Deno.serve(async (req) => {
 
   const texto = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
   return responder({ texto: texto || "…" });
-});
+}
