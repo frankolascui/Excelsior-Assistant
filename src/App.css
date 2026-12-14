@@ -40,6 +40,15 @@ body,
   animation: flotar 3s ease-in-out infinite;
 }
 
+.personaje.hablando {
+  animation: hablar 0.35s ease-in-out infinite;
+}
+
+@keyframes hablar {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-3px) scaleY(1.03); }
+}
+
 .personaje.alerta {
   animation: agitarse 0.5s ease-in-out infinite;
 }
@@ -73,7 +82,9 @@ body,
 
 .panel {
   width: 300px;
-  max-height: 290px;
+  max-height: 340px;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   box-sizing: border-box;
   padding: 10px 12px;
@@ -161,4 +172,61 @@ body,
 .error {
   color: #ff8a8a;
   margin: 4px 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Pestañas y chat ---------- */
+
+.pestanas {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.panel .pestanas button {
+  margin: 0;
+  flex: 1;
+  background: #0e0718;
+  color: #a79fb8;
+}
+
+.panel .pestanas button.activa {
+  background: #f0a93c;
+  color: #1a0b29;
+}
+
+.chat-mensajes {
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.msg-yo,
+.msg-chip {
+  margin: 4px 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+
+.msg-yo {
+  background: #2a2f4a;
+  margin-left: 30px;
+}
+
+.msg-chip {
+  background: #0e0718;
+  margin-right: 30px;
+}
+
+.chat-entrada {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.panel .chat-entrada button {
+  margin: 0;
 }

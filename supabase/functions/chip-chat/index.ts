@@ -1,0 +1,70 @@
+// Función de servidor de Chip (Supabase Edge Function, se ejecuta en Deno, no en tu PC).
+//
+// Para qué existe: la clave de Gemini es SECRETA. Si estuviera dentro del robot,
+// cualquiera podría sacarla del .exe. Aquí vive como "secreto" de Supabase y el robot
+// solo manda el mensaje. Además, solo responde a usuarios con sesión de Excelsior.
+
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+// Modelos de Gemini. Si Google cambia nombres, solo hay que tocar aquí.
+const MODELOS = {
+  chat: "gemini-3.1-flash-lite", // rápido y barato, para hablar
+  coffee: "gemini-flash-latest", // algo más listo, para planificar el día
+};
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const responder = (cuerpo: unknown, estado = 200) =>
+  new Response(JSON.stringify(cuerpo), { status: estado, headers: { ...CORS, "Content-Type": "application/json" } });
+
+type Mensaje = { rol: "usuario" | "chip"; texto: string };
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+
+  // 1. ¿Quién llama? Comprobamos la sesión con el token que manda el robot.
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data } = await supabase.auth.getUser();
+  const usuario = data.user;
+  if (!usuario) return responder({ error: "Sin sesión" }, 401);
+
+  // 2. Solo los emails de la lista pueden usar a Chip (así nadie te gasta la cuota).
+  const permitidos = (Deno.env.get("CHIP_EMAILS") ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (permitidos.length > 0 && !permitidos.includes((usuario.email ?? "").toLowerCase())) {
+    return responder({ error: "Esta cuenta no puede usar a Chip" }, 403);
+  }
+
+  // 3. Leemos y limitamos lo que llega (para que nadie mande textos gigantes).
+  const { sistema, mensajes, modo } = (await req.json()) as { sistema: string; mensajes: Mensaje[]; modo?: "chat" | "coffee" };
+  if (typeof sistema !== "string" || !Array.isArray(mensajes) || mensajes.length === 0) {
+    return responder({ error: "Petición mal formada" }, 400);
+  }
+  const recientes = mensajes.slice(-20).map((m) => ({
+    role: m.rol === "chip" ? "model" : "user",
+    parts: [{ text: String(m.texto).slice(0, 4000) }],
+  }));
+
+  // 4. Llamamos a Gemini con la clave secreta.
+  const clave = Deno.env.get("GEMINI_API_KEY");
+  if (!clave) return responder({ error: "Falta el secreto GEMINI_API_KEY en Supabase" }, 500);
+  const modelo = modo === "coffee" ? MODELOS.coffee : MODELOS.chat;
+
+  const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: sistema.slice(0, 30000) }] },
+      contents: recientes,
+    }),
+  });
+  const json = await respuesta.json();
+  if (!respuesta.ok) return responder({ error: json?.error?.message ?? "Gemini ha fallado" }, 502);
+
+  const texto = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+  return responder({ texto: texto || "…" });
+});

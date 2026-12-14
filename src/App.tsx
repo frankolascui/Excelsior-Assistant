@@ -3,6 +3,7 @@ import { cargarAvatar, type Avatar } from "./avatar";
 import { Personaje } from "./componentes/Personaje";
 import { Panel } from "./componentes/Panel";
 import { Login } from "./componentes/Login";
+import { Chat } from "./componentes/Chat";
 import { useExcelsior } from "./excelsior/useExcelsior";
 import { recordatoriosVencidos, type Recordatorio } from "./excelsior/partida";
 import { marcarAvisado, notificar, yaAvisado } from "./avisos";
@@ -18,6 +19,8 @@ export default function App() {
   const [ahora, setAhora] = useState(new Date()); // reloj interno
   const [alertas, setAlertas] = useState<Recordatorio[]>([]);
   const [estadoAviso, setEstadoAviso] = useState<string | null>(null);
+  const [pestana, setPestana] = useState<"hoy" | "hablar">("hablar");
+  const [hablando, setHablando] = useState(false); // Chip está diciendo algo en voz alta
   const { session, cargandoSesion, partida, error, recargar } = useExcelsior();
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export default function App() {
       notificar(avatar.nombre, r);
     });
     setAlertas((antes) => [...antes, ...nuevos]);
+    setPestana("hoy");
     abrirPanel(true);
   }, [partida, ahora, avatar]);
 
@@ -52,25 +56,37 @@ export default function App() {
 
   return (
     <main className="escenario">
-      {abierto && (
-        <section className="panel">
-          {cargandoSesion ? null : session ? (
-            <Panel
-              partida={partida}
-              error={error}
-              ahora={ahora}
-              alertas={alertas}
-              alEntendido={() => setAlertas([])}
-              alRecargar={recargar}
-              estadoAviso={estadoAviso}
-              alProbarAviso={async () => setEstadoAviso(await notificar(avatar.nombre, { id: "prueba", title: "Esto es un aviso de prueba" }))}
-            />
-          ) : (
-            <Login />
-          )}
-        </section>
-      )}
-      <Personaje avatar={avatar} alerta={alertas.length > 0} alHacerClic={() => abrirPanel(!abierto)} />
+      {/* El bocadillo siempre existe (así no se pierde la conversación); solo se oculta. */}
+      <section className="panel" hidden={!abierto}>
+        {cargandoSesion ? null : session ? (
+          <>
+            <nav className="pestanas">
+              <button className={pestana === "hablar" ? "activa" : ""} onClick={() => setPestana("hablar")}>Hablar</button>
+              <button className={pestana === "hoy" ? "activa" : ""} onClick={() => setPestana("hoy")}>
+                Hoy{alertas.length > 0 ? " !" : ""}
+              </button>
+            </nav>
+            <div hidden={pestana !== "hablar"}>
+              <Chat avatar={avatar} partida={partida} alHablar={setHablando} />
+            </div>
+            <div hidden={pestana !== "hoy"}>
+              <Panel
+                partida={partida}
+                error={error}
+                ahora={ahora}
+                alertas={alertas}
+                alEntendido={() => setAlertas([])}
+                alRecargar={recargar}
+                estadoAviso={estadoAviso}
+                alProbarAviso={async () => setEstadoAviso(await notificar(avatar.nombre, { id: "prueba", title: "Esto es un aviso de prueba" }))}
+              />
+            </div>
+          </>
+        ) : (
+          <Login />
+        )}
+      </section>
+      <Personaje avatar={avatar} alerta={alertas.length > 0} hablando={hablando} alHacerClic={() => abrirPanel(!abierto)} />
     </main>
   );
 }

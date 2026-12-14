@@ -1,0 +1,23 @@
+// Habla con la función de servidor "chip-chat" (que es quien llama a Gemini).
+import { supabase } from "../excelsior/cliente";
+
+export type Mensaje = { rol: "usuario" | "chip"; texto: string };
+
+export async function preguntar(sistema: string, mensajes: Mensaje[], modo: "chat" | "coffee"): Promise<string> {
+  // `functions.invoke` añade solo tu sesión (el token) a la petición.
+  const { data, error } = await supabase.functions.invoke("chip-chat", {
+    body: { sistema, mensajes, modo },
+  });
+  if (error) {
+    // Intentamos leer el mensaje de error que devolvió la función.
+    let detalle = error.message;
+    try {
+      const cuerpo = await (error as { context?: Response }).context?.json();
+      if (cuerpo?.error) detalle = cuerpo.error;
+    } catch {
+      /* sin detalle */
+    }
+    throw new Error(detalle);
+  }
+  return (data as { texto: string }).texto;
+}

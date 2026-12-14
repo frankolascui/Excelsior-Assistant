@@ -5,6 +5,22 @@ export type Mision = {
   id: string;
   title: string;
   completedAt: number | null;
+  parentId?: string; // si es submisión
+  deadline?: string; // "AAAA-MM-DD"
+  impact?: "alto" | "medio" | "bajo";
+};
+
+export type Evento = {
+  id: string;
+  title: string;
+  day: string; // primer día
+  time?: string;
+  end?: string;
+  kind: string;
+  repeat?: "daily" | "weekdays" | "weekly" | "custom";
+  rule?: { every: number; unit: "day" | "week" | "month"; days?: number[] };
+  until?: string;
+  skip?: string[];
 };
 
 export type Recordatorio = {
@@ -19,6 +35,7 @@ export type Partida = {
   quests: Mision[];
   priorities?: { day: string; ids: string[] }[]; // Las 3 de hoy, por día
   reminders?: Recordatorio[];
+  events?: Evento[];
 };
 
 /** "AAAA-MM-DD" del día local, igual que `dayKey` de Excelsior. */

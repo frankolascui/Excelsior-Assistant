@@ -1,6 +1,6 @@
 # Excelsior Asistente
 
-Fases hechas: **0** (el robot vive) y **1** (conectado a Excelsior). La Fase 1 está explicada al final.
+Hecho: **Fase 0** (el robot vive), **Fase 1** (conectado a Excelsior) y **MVP: cerebro** (chat con IA, Coffee Time y voz). Cada una está explicada abajo, en orden.
 
 # Fase 0: el robot vive
 
@@ -198,6 +198,70 @@ Ahora, 20 veces por segundo, se mira dónde está el ratón (`cursorPosition`). 
 - Los recordatorios sin hora no avisan: solo salen en la lista.
 - Si el PC está apagado a la hora del recordatorio, avisa al encenderlo (si sigue siendo el mismo día).
 
-## Siguiente fase
+# MVP: el cerebro de Chip
 
-Fase 2: iniciar y parar el Deep Work de Excelsior desde Chip. Es la primera vez que el robot **escribirá** en tu partida, así que lo haremos con cuidado para no chocar con la web.
+Qué hace: el bocadillo tiene dos pestañas. En **Hablar** chateas con Chip, que conoce tu día: Las 3 de hoy, tu agenda de los próximos 7 días (con las repeticiones), tus recordatorios y tus misiones pendientes. Te responde por escrito y **en voz alta** con las voces de Windows. El botón **☕ Coffee Time** (o escribir "Coffee Time") le pide el briefing de la semana y un plan para hoy. En **Hoy** está lo de la Fase 1.
+
+## Activarlo (una sola vez, 10 minutos)
+
+Chip necesita una **función de servidor** en tu Supabase, porque es la única que conoce la clave de Gemini. El código está en `supabase/functions/chip-chat/index.ts`.
+
+1. **Clave de Gemini.** Entra en https://aistudio.google.com/apikey con tu cuenta de Google y pulsa "Create API key". Cópiala y no se la pases a nadie.
+2. **Secretos en Supabase.** En https://supabase.com/dashboard, abre el proyecto de Excelsior. Ve a **Edge Functions → Secrets** y añade dos:
+   - `GEMINI_API_KEY` = la clave del paso 1
+   - `CHIP_EMAILS` = tu email de Excelsior (solo esas cuentas podrán usar a Chip y gastar tu cuota)
+3. **Crear la función.** En **Edge Functions**, crea una función nueva desde el editor del navegador y llámala exactamente `chip-chat`. Borra el código de ejemplo, pega el contenido de `supabase/functions/chip-chat/index.ts` y despliégala.
+4. Abre Chip, ve a **Hablar** y escribe "hola".
+
+Si algo falla, el bocadillo te dice el motivo (por ejemplo "Falta el secreto GEMINI_API_KEY").
+
+## Archivos nuevos
+
+```
+supabase/functions/chip-chat/index.ts ← la función de servidor (se ejecuta en Supabase, no en tu PC)
+src/cerebro/contexto.ts                ← resume tu día en texto para la IA + la petición del Coffee Time
+src/cerebro/agenda.ts                  ← calcula qué eventos caen cada día (con repeticiones)
+src/cerebro/chat.ts                    ← manda la conversación a la función
+src/cerebro/voz.ts                     ← habla con las voces de Windows
+src/componentes/Chat.tsx               ← la pestaña Hablar
+```
+
+## Explicación paso a paso
+
+### El viaje de un mensaje
+
+1. Escribes en el chat.
+2. `contexto.ts` escribe un texto con la personalidad de Chip (de `avatar.json`), la fecha y hora, y el resumen de tu día.
+3. `chat.ts` llama a `supabase.functions.invoke("chip-chat", …)`. Supabase añade sola tu sesión a la petición.
+4. La función comprueba que tienes sesión y que tu email está en `CHIP_EMAILS`, recorta lo que llega (como mucho 20 mensajes de 4000 letras) y llama a Gemini con la clave secreta.
+5. La respuesta vuelve, se pinta en el chat y `voz.ts` la lee en voz alta. Mientras habla, Chip da saltitos.
+
+### ¿Por qué la IA no recibe toda tu partida?
+
+Le pasamos solo un resumen: Las 3, 7 días de agenda, recordatorios y 25 misiones. Así es más barato (menos texto = menos tokens), más rápido y más privado. Además, la regla "No inventes tareas: usa solo los datos de abajo" reduce que la IA se invente cosas.
+
+### `agenda.ts`
+
+Excelsior guarda un evento que se repite **una sola vez**, con su regla (`daily`, `weekdays`, `weekly`, `custom`). Para saber si cae un día concreto hay que calcularlo. Es una copia de la función `occursOn` de Excelsior, para que el robot y la web cuenten igual.
+
+### Coffee Time
+
+No es magia: es una petición fija (`PETICION_COFFEE_TIME`) y un modelo algo más listo (`gemini-flash-latest`). En el chat se ve "Coffee Time", pero a la IA le llega la petición completa.
+
+### La voz (`voz.ts`)
+
+Usa la *Web Speech API*: `speechSynthesis.speak()` con una voz en español de Windows. Es gratis y funciona sin internet. `pitch: 1.3` la hace un poco más aguda. El botón 🔊/🔇 la apaga, y se acuerda de tu elección.
+
+### El bocadillo ya no se borra al cerrarlo
+
+Antes, cerrar el bocadillo lo destruía. Ahora solo se oculta (`hidden`), así que la conversación sigue ahí al volver a abrirlo.
+
+## Límites conocidos
+
+- Cada mensaje vuelve a enviar el contexto entero. Con la capa gratuita de Gemini no cuesta dinero, pero tiene límites por minuto y por día.
+- En la capa gratuita, Google puede usar lo que envías para mejorar sus productos (ver el plan).
+- Si Windows no tiene ninguna voz en español instalada, usa la que haya. Puedes añadir voces en Configuración → Hora e idioma → Voz.
+
+## Siguiente
+
+v2: "Oye Chip" (activación por voz) y que se esconda cuando no lo usas.
