@@ -6,10 +6,11 @@ type Props = {
   avatar: Avatar;
   alerta: boolean; // hay un recordatorio vencido: el robot se agita
   hablando: boolean; // está hablando: da saltitos
+  escuchando: boolean; // te está oyendo: se queda atento
   alHacerClic: () => void;
 };
 
-export function Personaje({ avatar, alerta, hablando, alHacerClic }: Props) {
+export function Personaje({ avatar, alerta, hablando, escuchando, alHacerClic }: Props) {
   const [parpadeando, setParpadeando] = useState(false);
   // Dónde se pulsó el ratón (o null si no está pulsado).
   const pulsacion = useRef<{ x: number; y: number } | null>(null);
@@ -50,7 +51,7 @@ export function Personaje({ avatar, alerta, hablando, alHacerClic }: Props) {
     <div className="personaje-caja">
       {alerta && <span className="exclamacion">!</span>}
       <img
-        className={["personaje", alerta && "alerta", hablando && "hablando"].filter(Boolean).join(" ")}
+        className={["personaje", alerta && "alerta", hablando && "hablando", escuchando && "escuchando"].filter(Boolean).join(" ")}
         src={sprite}
         alt={avatar.nombre}
         draggable={false}

@@ -1,6 +1,6 @@
 # Excelsior Asistente
 
-Hecho: **Fase 0** (el robot vive), **Fase 1** (conectado a Excelsior) y **MVP: cerebro** (chat con IA, Coffee Time y voz). Cada una está explicada abajo, en orden.
+Hecho: **Fase 0** (el robot vive), **Fase 1** (conectado a Excelsior) **MVP: cerebro** (chat con IA, Coffee Time y voz) y **v2a: oído y escondite** (micrófono, Ctrl+Alt+C y esconderse). Cada una está explicada abajo, en orden.
 
 # Fase 0: el robot vive
 
@@ -262,6 +262,53 @@ Antes, cerrar el bocadillo lo destruía. Ahora solo se oculta (`hidden`), así q
 - En la capa gratuita, Google puede usar lo que envías para mejorar sus productos (ver el plan).
 - Si Windows no tiene ninguna voz en español instalada, usa la que haya. Puedes añadir voces en Configuración → Hora e idioma → Voz.
 
+# v2a: oído y escondite
+
+Qué hace: ahora puedes **hablarle**. Pulsa 🎤 (o el atajo **Ctrl+Alt+C**, desde cualquier aplicación) y habla; Chip se pone atento con un brillo naranja y, cuando te callas (1,3 s), te contesta. Si no usas a Chip durante 5 minutos (se cambia en la pestaña Hoy), **se esconde**: reaparece con Ctrl+Alt+C, con el icono junto al reloj o cuando vence un recordatorio. **Todavía no responde a "Oye Chip" sin tocar nada**: ver "Por qué aún no hay palabra clave".
+
+## Cómo se oye (y por qué no usamos el reconocimiento del navegador)
+
+El navegador trae `SpeechRecognition` (voz a texto), pero en Edge no es fiable: según una [respuesta en Microsoft Q&A](https://learn.microsoft.com/en-us/answers/a/2054895) suele fallar con "language not supported". No encontré nada que diga que WebView2 lo soporte, así que no apostamos por él. Hacemos esto en su lugar:
+
+1. `audio.ts` abre el micrófono y graba el sonido "en crudo" (números).
+2. Detecta cuándo empiezas a hablar (volumen por encima de `UMBRAL_VOZ`) y cuándo terminas (`SILENCIO_FINAL_MS` sin voz). Si en 6 s no dices nada, cancela. Tope de 25 s.
+3. Empaqueta el sonido como un WAV pequeño. WAV y no webm, porque la lista oficial de formatos de audio de Gemini incluye WAV.
+4. Se lo manda a la función `chip-chat`, que se lo da a Gemini. **Gemini escucha, transcribe y contesta en una sola llamada**, y devuelve las dos cosas: lo que entendió (sale en el chat con 🎤) y la respuesta.
+
+Ventaja: el español de Gemini es mucho mejor que el de un reconocedor pequeño, y no instalamos nada. Inconveniente: el audio sale de tu PC hacia Google (en la capa gratuita, Google puede usarlo para mejorar sus productos).
+
+## Qué hay que actualizar
+
+1. **La función de Supabase.** Cambió: ahora acepta audio. Copia `supabase/functions/chip-chat/index.ts` y despliégala de nuevo, con el mismo nombre `chip-chat`.
+2. `git pull`, `npm install` y `npm run tauri dev`. La primera vez que pulses 🎤, Windows te preguntará si dejas usar el micrófono: di que sí. Si dijiste que no, se cambia en Configuración de Windows, Privacidad, Micrófono.
+
+## Archivos nuevos y cambiados
+
+```
+src/cerebro/audio.ts          ← grabar, detectar silencio, empaquetar WAV (con pruebas de las partes puras)
+src/useEsconderse.ts          ← cuenta atrás para esconderse + mostrar la ventana
+src-tauri/src/lib.rs          ← atajo global Ctrl+Alt+C (plugin global-shortcut)
+supabase/functions/chip-chat  ← acepta `audio` y devuelve `transcripcion`
+```
+
+## Explicación
+
+- **Funciones puras y funciones con micrófono.** En `audio.ts`, `volumen`, `codificarWav` y `aBase64` solo calculan, así que las probé con un seno de 1 s: cabecera correcta, tamaño exacto, recorte de valores fuera de rango y ida y vuelta de base64. `grabarVoz` es la que toca el micrófono, y esa no la he podido probar sin uno.
+- **`volumen` (RMS):** eleva cada muestra al cuadrado, hace la media y saca la raíz. Es la medida estándar de "cuánto suena".
+- **El atajo.** Rust registra `ctrl+alt+c` con el plugin `global-shortcut`. Al pulsarlo hace dos cosas: muestra la ventana y manda a la web el evento `invocar`. `App.tsx` lo escucha, abre la pestaña Hablar y sube un contador; `Chat.tsx` ve que sube y empieza a escuchar. Si otro programa usa ya ese atajo, Chip arranca igual (`let _ =` ignora el error).
+- **Esconderse.** `useEsconderse` arranca un `setTimeout` solo cuando "no pasa nada" (bocadillo cerrado, sin hablar, sin escuchar, sin aviso). Cualquier clic o gesto cancela y reinicia la cuenta. Al acabar, `hide()` oculta la ventana, pero el programa sigue vivo.
+- **Un detalle de Windows:** con la ventana oculta, el navegador interno puede frenar los temporizadores. Los avisos de recordatorios podrían llegar con hasta un minuto de retraso.
+
+## Por qué aún no hay palabra clave ("Oye Chip")
+
+Lo he investigado y hay tres hechos:
+
+- **Picovoice Porcupine** era la opción fácil y gratuita, pero [Picovoice confirmó que el plan gratuito termina el 30 de junio de 2026](https://community.home-assistant.io/t/fyi-picovoice-confirmed-free-tier-accesskeys-will-stop-working-after-june-30-2026/1012744) y que no habrá plan no comercial. Descartada.
+- **openWakeWord** es gratuito, pero para "Oye Chip" hay que entrenar un modelo propio (un hilo describe unas 1-2 horas generando voces sintéticas con Piper); un usuario cuenta que le fue mal con palabras en japonés.
+- **Vosk en el navegador** ([vosk-browser](https://github.com/ccoreilly/vosk-browser), con el modelo pequeño `vosk-model-small-es-0.42`, 39 MB, Apache 2.0) reconoce voz en local. **No he podido verificar** que vosk-browser permita restringir el vocabulario a "oye chip", ni su estado de mantenimiento.
+
+Además, escuchar siempre el micrófono tiene un coste en CPU y en privacidad (la luz de micrófono de Windows estaría siempre encendida). Por eso no lo he construido a ciegas: primero hay que comprobar que el micrófono funciona en tu PC, y después hacer una prueba corta de Vosk.
+
 ## Siguiente
 
-v2: "Oye Chip" (activación por voz) y que se esconda cuando no lo usas.
+Prueba de Vosk con "Oye Chip" (v2b). Si no es fiable, la alternativa que ya funciona es Ctrl+Alt+C.

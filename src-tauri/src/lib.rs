@@ -6,8 +6,9 @@
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, PhysicalPosition,
+    AppHandle, Emitter, Manager, PhysicalPosition,
 };
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -38,6 +39,21 @@ pub fn run() {
                 use tauri_plugin_autostart::ManagerExt;
                 let _ = app.autolaunch().enable();
             }
+
+            // Atajo global Ctrl+Alt+C: funciona aunque Chip esté escondido o estés en otra aplicación.
+            // Muestra a Chip y le avisa a la web ("invocar") para que empiece a escuchar.
+            app.handle().plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(|app, _atajo, evento| {
+                        if evento.state() == ShortcutState::Pressed {
+                            mostrar(app);
+                            let _ = app.emit("invocar", ());
+                        }
+                    })
+                    .build(),
+            )?;
+            // Si otro programa ya usa ese atajo, no pasa nada: Chip arranca igual (queda la bandeja).
+            let _ = app.global_shortcut().register("ctrl+alt+c");
 
             crear_bandeja(app.handle())?;
             meter_en_pantalla(app.handle());
@@ -83,6 +99,7 @@ fn mostrar(app: &AppHandle) {
     if let Some(ventana) = app.get_webview_window("main") {
         let _ = ventana.show();
         let _ = ventana.set_focus();
+        let _ = app.emit("mostrado", ()); // la web reinicia su cuenta atrás de «esconderse»
     }
 }
 

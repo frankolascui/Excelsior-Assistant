@@ -8,6 +8,8 @@ import { useExcelsior } from "./excelsior/useExcelsior";
 import { recordatoriosVencidos, type Recordatorio } from "./excelsior/partida";
 import { marcarAvisado, notificar, yaAvisado } from "./avisos";
 import { activarClicsAtravesables } from "./atravesable";
+import { listen } from "@tauri-apps/api/event";
+import { mostrarVentana, OPCIONES_MINUTOS, useEsconderse } from "./useEsconderse";
 import "./App.css";
 
 const AVATAR_ACTUAL = "robot-chip";
@@ -21,7 +23,10 @@ export default function App() {
   const [estadoAviso, setEstadoAviso] = useState<string | null>(null);
   const [pestana, setPestana] = useState<"hoy" | "hablar">("hablar");
   const [hablando, setHablando] = useState(false); // Chip está diciendo algo en voz alta
+  const [escuchando, setEscuchando] = useState(false); // Chip te está oyendo (micrófono abierto)
+  const [invocacion, setInvocacion] = useState(0); // sube con cada Ctrl+Alt+C
   const { session, cargandoSesion, partida, error, recargar } = useExcelsior();
+  const esconderse = useEsconderse(abierto || hablando || escuchando || alertas.length > 0);
 
   useEffect(() => {
     cargarAvatar(AVATAR_ACTUAL).then(setAvatar).catch(console.error);
@@ -29,6 +34,16 @@ export default function App() {
 
   // Las zonas transparentes dejan pasar los clics (ver atravesable.ts).
   useEffect(() => activarClicsAtravesables(), []);
+
+  // Ctrl+Alt+C (lo registra Rust): abre el bocadillo en "Hablar" y empieza a escuchar.
+  useEffect(() => {
+    const promesa = listen("invocar", () => {
+      setPestana("hablar");
+      setAbierto(true);
+      setInvocacion((n) => n + 1);
+    });
+    return () => void promesa.then((quitar) => quitar());
+  }, []);
 
   // Reloj: cada 30 s actualiza la hora (sirve también para cambiar de día a medianoche).
   useEffect(() => {
@@ -48,6 +63,7 @@ export default function App() {
     setAlertas((antes) => [...antes, ...nuevos]);
     setPestana("hoy");
     abrirPanel(true);
+    void mostrarVentana(); // si estaba escondido, reaparece
   }, [partida, ahora, avatar]);
 
   const abrirPanel = (abrir: boolean) => setAbierto(abrir);
@@ -67,7 +83,7 @@ export default function App() {
               </button>
             </nav>
             <div hidden={pestana !== "hablar"}>
-              <Chat avatar={avatar} partida={partida} alHablar={setHablando} />
+              <Chat avatar={avatar} partida={partida} alHablar={setHablando} alEscuchar={setEscuchando} invocacion={invocacion} />
             </div>
             <div hidden={pestana !== "hoy"}>
               <Panel
@@ -78,6 +94,9 @@ export default function App() {
                 alEntendido={() => setAlertas([])}
                 alRecargar={recargar}
                 estadoAviso={estadoAviso}
+                minutosEsconder={esconderse.minutos}
+                opcionesEsconder={OPCIONES_MINUTOS}
+                alCambiarEsconder={esconderse.setMinutos}
                 alProbarAviso={async () => setEstadoAviso(await notificar(avatar.nombre, { id: "prueba", title: "Esto es un aviso de prueba" }))}
               />
             </div>
@@ -86,7 +105,7 @@ export default function App() {
           <Login />
         )}
       </section>
-      <Personaje avatar={avatar} alerta={alertas.length > 0} hablando={hablando} alHacerClic={() => abrirPanel(!abierto)} />
+      <Personaje avatar={avatar} alerta={alertas.length > 0} hablando={hablando} escuchando={escuchando} alHacerClic={() => abrirPanel(!abierto)} />
     </main>
   );
 }

@@ -58,14 +58,38 @@ async function atender(req: Request): Promise<Response> {
   }
 
   // 3. Leemos y limitamos lo que llega (para que nadie mande textos gigantes).
-  const { sistema, mensajes, modo } = (await req.json()) as { sistema: string; mensajes: Mensaje[]; modo?: "chat" | "coffee" };
+  const { sistema, mensajes, modo, audio } = (await req.json()) as {
+    sistema: string;
+    mensajes: Mensaje[];
+    modo?: "chat" | "coffee";
+    audio?: { mime: string; data: string }; // mensaje de voz del último turno (WAV en base64)
+  };
   if (typeof sistema !== "string" || !Array.isArray(mensajes) || mensajes.length === 0) {
     return responder({ error: "Petición mal formada" }, 400);
   }
   const recientes = mensajes.slice(-20).map((m) => ({
     role: m.rol === "chip" ? "model" : "user",
-    parts: [{ text: String(m.texto).slice(0, 4000) }],
+    parts: [{ text: String(m.texto).slice(0, 4000) }] as Array<Record<string, unknown>>,
   }));
+
+  // Mensaje de voz: se adjunta al último turno. Gemini lo escucha, lo transcribe y contesta,
+  // todo en una sola llamada. Limitamos el tamaño (≈ 25 s de audio) para proteger tu cuota.
+  const conAudio = audio !== undefined;
+  if (conAudio) {
+    if (audio.mime !== "audio/wav" || typeof audio.data !== "string" || audio.data.length > 1_500_000) {
+      return responder({ error: "Audio no válido o demasiado largo" }, 400);
+    }
+    const ultimo = recientes[recientes.length - 1];
+    ultimo.parts = [
+      {
+        text:
+          "Nicolas te habla por voz (audio adjunto). Devuelve un JSON con dos campos: " +
+          '"transcripcion" (lo que ha dicho, literal) y "respuesta" (tu respuesta como Chip). ' +
+          "Si no se entiende nada, deja la transcripción vacía y en la respuesta pídele que lo repita.",
+      },
+      { inlineData: { mimeType: "audio/wav", data: audio.data } },
+    ];
+  }
 
   // 4. Llamamos a Gemini con la clave secreta.
   // Usa una clave propia de Chip si existe; si no, la misma que Academy.
@@ -79,11 +103,29 @@ async function atender(req: Request): Promise<Response> {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sistema.slice(0, 30000) }] },
       contents: recientes,
+      ...(conAudio && {
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: { transcripcion: { type: "STRING" }, respuesta: { type: "STRING" } },
+            required: ["transcripcion", "respuesta"],
+          },
+        },
+      }),
     }),
   });
   const json = await respuesta.json();
   if (!respuesta.ok) return responder({ error: json?.error?.message ?? "Gemini ha fallado" }, 502);
 
   const texto = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+  if (conAudio) {
+    try {
+      const { transcripcion, respuesta } = JSON.parse(texto);
+      return responder({ texto: String(respuesta || "…"), transcripcion: String(transcripcion ?? "") });
+    } catch {
+      return responder({ texto: texto || "…", transcripcion: "" }); // Gemini no devolvió JSON: usamos el texto tal cual
+    }
+  }
   return responder({ texto: texto || "…" });
 }

@@ -23,6 +23,7 @@ tauri-plugin-window-state = "2"  # recuerda dónde dejaste al personaje
 tauri-plugin-autostart = "2"     # arranca con Windows
 tauri-plugin-single-instance = "2" # evita abrir dos robots
 tauri-plugin-notification = "2"  # avisos de Windows
+tauri-plugin-global-shortcut = "2"  # atajo de teclado global (Ctrl+Alt+C)
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

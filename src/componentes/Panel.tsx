@@ -11,9 +11,12 @@ type Props = {
   alRecargar: () => void;
   alProbarAviso: () => void;
   estadoAviso: string | null;
+  minutosEsconder: number;
+  opcionesEsconder: number[];
+  alCambiarEsconder: (minutos: number) => void;
 };
 
-export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar, alProbarAviso, estadoAviso }: Props) {
+export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar, alProbarAviso, estadoAviso, minutosEsconder, opcionesEsconder, alCambiarEsconder }: Props) {
   if (error) return <div className="panel-seccion"><p className="error">{error}</p></div>;
   if (!partida) return <div className="panel-seccion"><p className="suave">Leyendo tu partida…</p></div>;
 
@@ -61,6 +64,16 @@ export function Panel({ partida, error, ahora, alertas, alEntendido, alRecargar,
       </div>
 
       {estadoAviso && <p className="suave">{estadoAviso}</p>}
+
+      <p className="suave">
+        Esconderme tras{" "}
+        <select value={minutosEsconder} onChange={(e) => alCambiarEsconder(Number(e.target.value))}>
+          {opcionesEsconder.map((m) => (
+            <option key={m} value={m}>{m === 0 ? "nunca" : `${m} min`}</option>
+          ))}
+        </select>{" "}
+        sin usarme. Vuelvo con <b>Ctrl+Alt+C</b> o el icono junto al reloj.
+      </p>
 
       <div className="panel-botones">
         <button className="enlace" onClick={alRecargar}>Actualizar</button>

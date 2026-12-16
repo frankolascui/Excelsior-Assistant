@@ -3,10 +3,20 @@ import { supabase } from "../excelsior/cliente";
 
 export type Mensaje = { rol: "usuario" | "chip"; texto: string };
 
-export async function preguntar(sistema: string, mensajes: Mensaje[], modo: "chat" | "coffee"): Promise<string> {
+export type Audio = { mime: "audio/wav"; data: string }; // WAV en base64
+
+export type Respuesta = { texto: string; transcripcion?: string };
+
+/** Si se manda `audio`, se adjunta al ÚLTIMO mensaje y Gemini devuelve también lo que ha entendido. */
+export async function preguntar(
+  sistema: string,
+  mensajes: Mensaje[],
+  modo: "chat" | "coffee",
+  audio?: Audio,
+): Promise<Respuesta> {
   // `functions.invoke` añade solo tu sesión (el token) a la petición.
   const { data, error } = await supabase.functions.invoke("chip-chat", {
-    body: { sistema, mensajes, modo },
+    body: { sistema, mensajes, modo, audio },
   });
   if (error) {
     // Intentamos leer el mensaje de error que devolvió la función.
@@ -22,5 +32,5 @@ export async function preguntar(sistema: string, mensajes: Mensaje[], modo: "cha
     }
     throw new Error(detalle);
   }
-  return (data as { texto: string }).texto;
+  return data as Respuesta;
 }

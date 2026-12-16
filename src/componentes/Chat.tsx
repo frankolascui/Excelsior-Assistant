@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import type { Avatar } from "../avatar";
 import type { Partida } from "../excelsior/partida";
 import { construirContexto, esCoffeeTime, PETICION_COFFEE_TIME } from "../cerebro/contexto";
-import { preguntar, type Mensaje } from "../cerebro/chat";
+import { preguntar, type Audio, type Mensaje } from "../cerebro/chat";
+import { grabarVoz, type Grabacion } from "../cerebro/audio";
 import { callar, estaSilenciado, hablar, silenciar } from "../cerebro/voz";
 
 type Props = {
   avatar: Avatar;
   partida: Partida | null;
   alHablar: (hablando: boolean) => void; // para animar al robot mientras habla
+  alEscuchar: (escuchando: boolean) => void; // para que el robot "ponga la oreja" mientras grabas
+  invocacion: number; // sube cada vez que pulsas el atajo: empieza a escuchar
 };
 
-export function Chat({ avatar, partida, alHablar }: Props) {
+export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Props) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -24,29 +27,76 @@ export function Chat({ avatar, partida, alHablar }: Props) {
     final.current?.scrollIntoView({ block: "end" });
   }, [mensajes, pensando]);
 
-  const enviar = async (entrada: string) => {
+  // Una sola función para texto y voz. Con `audio`, lo que se ve en pantalla es lo que Gemini entendió.
+  const enviar = async (entrada: string, audio?: Audio) => {
     const limpio = entrada.trim();
-    if (!limpio || pensando) return;
-    const coffee = esCoffeeTime(limpio);
-    const pedido: Mensaje = { rol: "usuario", texto: coffee ? PETICION_COFFEE_TIME : limpio };
+    if ((!limpio && !audio) || pensando) return;
+    const coffee = !audio && esCoffeeTime(limpio);
+    const pedido: Mensaje = { rol: "usuario", texto: audio ? "(mensaje de voz)" : coffee ? PETICION_COFFEE_TIME : limpio };
     const historial = [...mensajes, pedido];
 
     // En pantalla enseñamos lo que escribiste, no la petición larga del Coffee Time.
-    setMensajes([...mensajes, { rol: "usuario", texto: limpio }]);
+    const previo = audio ? [...mensajes, { rol: "usuario" as const, texto: "🎤 …" }] : [...mensajes, { rol: "usuario" as const, texto: limpio }];
+    setMensajes(previo);
     setTexto("");
     setPensando(true);
     setError(null);
     try {
       const sistema = construirContexto(avatar, partida, new Date());
-      const respuesta = await preguntar(sistema, historial, coffee ? "coffee" : "chat");
-      setMensajes((m) => [...m, { rol: "chip", texto: respuesta }]);
+      const { texto: respuesta, transcripcion } = await preguntar(sistema, historial, coffee ? "coffee" : "chat", audio);
+      setMensajes((m) => {
+        const copia = [...m];
+        if (audio) copia[copia.length - 1] = { rol: "usuario", texto: transcripcion ? `🎤 ${transcripcion}` : "🎤 (no se entiende)" };
+        return [...copia, { rol: "chip", texto: respuesta }];
+      });
       hablar(respuesta, () => alHablar(true), () => alHablar(false));
     } catch (e) {
+      if (audio) setMensajes((m) => m.slice(0, -1)); // quitamos el "🎤 …" que no llegó a nada
       setError(`No he podido pensar: ${(e as Error).message}`);
     } finally {
       setPensando(false);
     }
   };
+
+  // ---------- Micrófono ----------
+  const grabacion = useRef<Grabacion | null>(null);
+  const [escuchando, setEscuchando] = useState(false);
+  const [nivel, setNivel] = useState(0);
+
+  const escuchar = async () => {
+    if (escuchando) {
+      grabacion.current?.parar(); // pulsar otra vez = "ya he terminado"
+      return;
+    }
+    if (pensando) return;
+    callar(); // si Chip estaba hablando, que se calle para no grabarse a sí mismo
+    alHablar(false);
+    setError(null);
+    try {
+      const g = await grabarVoz(setNivel);
+      grabacion.current = g;
+      setEscuchando(true);
+      alEscuchar(true);
+      const wav = await g.resultado;
+      setEscuchando(false);
+      alEscuchar(false);
+      grabacion.current = null;
+      if (wav) await enviar("", { mime: "audio/wav", data: wav });
+      else setError("No te he oído. Pulsa 🎤 y habla.");
+    } catch (e) {
+      setEscuchando(false);
+      alEscuchar(false);
+      grabacion.current = null;
+      setError(`No puedo usar el micrófono: ${(e as Error).message}. Revisa Configuración de Windows → Privacidad → Micrófono.`);
+    }
+  };
+
+  // El atajo de teclado (Ctrl+Alt+C) sube `invocacion`: empezamos a escuchar. El 0 inicial no cuenta.
+  const escucharRef = useRef(escuchar);
+  escucharRef.current = escuchar; // siempre la versión más reciente (con el estado actual)
+  useEffect(() => {
+    if (invocacion > 0) void escucharRef.current();
+  }, [invocacion]);
 
   const alternarSilencio = () => {
     silenciar(!silencio);
@@ -74,14 +124,24 @@ export function Chat({ avatar, partida, alHablar }: Props) {
         className="chat-entrada"
         onSubmit={(e) => {
           e.preventDefault();
-          enviar(texto);
+          void enviar(texto);
         }}
       >
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Habla con ${avatar.nombre}…`} />
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={escuchando ? "Te escucho…" : `Habla con ${avatar.nombre}…`} />
+        <button
+          type="button"
+          className={escuchando ? "mic activo" : "mic"}
+          onClick={escuchar}
+          disabled={pensando}
+          title="Hablar (se para solo cuando callas)"
+          style={escuchando ? { boxShadow: `0 0 0 ${Math.min(6, nivel * 120)}px rgba(240,169,60,.45)` } : undefined}
+        >
+          🎤
+        </button>
         <button disabled={pensando}>→</button>
       </form>
       <div className="panel-botones">
-        <button className="enlace" onClick={() => enviar("Coffee Time")} disabled={pensando}>
+        <button className="enlace" onClick={() => void enviar("Coffee Time")} disabled={pensando}>
           ☕ Coffee Time
         </button>
         <button className="enlace" onClick={alternarSilencio}>

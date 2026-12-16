@@ -49,6 +49,16 @@ body,
   50% { transform: translateY(-3px) scaleY(1.03); }
 }
 
+.personaje.escuchando {
+  animation: escuchar 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(240, 169, 60, 0.8)); /* brillo naranja: "te estoy oyendo" */
+}
+
+@keyframes escuchar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
 .personaje.alerta {
   animation: agitarse 0.5s ease-in-out infinite;
 }
@@ -229,4 +239,21 @@ body,
 
 .panel .chat-entrada button {
   margin: 0;
+}
+
+.panel button.mic {
+  margin: 0;
+  padding: 5px 7px;
+  background: #2a2f4a;
+}
+
+.panel button.mic.activo {
+  background: #f0a93c;
+}
+
+.panel select {
+  background: #0e0718;
+  color: inherit;
+  border: 1px solid #424c6e;
+  border-radius: 4px;
 }
