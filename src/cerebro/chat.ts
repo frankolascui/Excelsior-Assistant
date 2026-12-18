@@ -1,5 +1,6 @@
 // Habla con la función de servidor "chip-chat" (que es quien llama a Gemini).
 import { supabase } from "../excelsior/cliente";
+import { detalleDeError } from "./errores";
 
 export type Mensaje = { rol: "usuario" | "chip"; texto: string };
 
@@ -19,14 +20,10 @@ export async function preguntar(
     body: { sistema, mensajes, modo, audio },
   });
   if (error) {
-    // Intentamos leer el mensaje de error que devolvió la función.
+    // Intentamos leer el motivo de verdad, que viene dentro de la respuesta (ver errores.ts).
     let detalle = error.message;
-    try {
-      const cuerpo = await (error as { context?: Response }).context?.json();
-      if (cuerpo?.error) detalle = cuerpo.error;
-    } catch {
-      /* sin detalle */
-    }
+    const real = await detalleDeError((error as { context?: unknown }).context);
+    if (real) detalle = real;
     if (error.name === "FunctionsFetchError") {
       detalle = "no llego a la función chip-chat. Comprueba en Supabase que se llama exactamente así y que está desplegada.";
     }
