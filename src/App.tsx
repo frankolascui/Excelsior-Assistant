@@ -1,19 +1,25 @@
-import { useEffect, useState } from "react";
-import { cargarAvatar, type Avatar } from "./avatar";
+import { useCallback, useEffect, useState } from "react";
+import { cargarAvatar, precargarSprites, type Avatar, type Estado } from "./avatar";
 import { Personaje } from "./componentes/Personaje";
 import { Panel } from "./componentes/Panel";
+import { Ajustes } from "./componentes/Ajustes";
 import { Login } from "./componentes/Login";
 import { Chat } from "./componentes/Chat";
 import { useExcelsior } from "./excelsior/useExcelsior";
+import { animoDelDia } from "./excelsior/animo";
 import { recordatoriosVencidos, type Recordatorio } from "./excelsior/partida";
 import { marcarAvisado, notificar, yaAvisado } from "./avisos";
 import { activarClicsAtravesables } from "./atravesable";
+import { estaSilenciado, silenciar, callar } from "./cerebro/voz";
 import { listen } from "@tauri-apps/api/event";
 import { mostrarVentana, OPCIONES_MINUTOS, useEsconderse } from "./useEsconderse";
 import "./App.css";
 
 const AVATAR_ACTUAL = "robot-chip";
 const MEDIO_MINUTO = 30 * 1000;
+const SUENO_MS = 90 * 1000; // sin actividad durante 90 s con el panel cerrado: se duerme
+
+type Pestana = "hablar" | "hoy" | "ajustes";
 
 export default function App() {
   const [avatar, setAvatar] = useState<Avatar | null>(null);
@@ -21,21 +27,29 @@ export default function App() {
   const [ahora, setAhora] = useState(new Date()); // reloj interno
   const [alertas, setAlertas] = useState<Recordatorio[]>([]);
   const [estadoAviso, setEstadoAviso] = useState<string | null>(null);
-  const [pestana, setPestana] = useState<"hoy" | "hablar">("hablar");
+  const [pestana, setPestana] = useState<Pestana>("hablar");
   const [hablando, setHablando] = useState(false); // Chip está diciendo algo en voz alta
   const [escuchando, setEscuchando] = useState(false); // Chip te está oyendo (micrófono abierto)
+  const [pensando, setPensando] = useState(false); // Chip espera la respuesta de Gemini
+  const [dormido, setDormido] = useState(false);
+  const [silenciado, setSilenciado] = useState(estaSilenciado());
   const [invocacion, setInvocacion] = useState(0); // sube con cada Ctrl+Alt+C
   const { session, cargandoSesion, partida, error, recargar } = useExcelsior();
-  const esconderse = useEsconderse(abierto || hablando || escuchando || alertas.length > 0);
+  const esconderse = useEsconderse(abierto || hablando || escuchando || pensando || alertas.length > 0);
 
   useEffect(() => {
-    cargarAvatar(AVATAR_ACTUAL).then(setAvatar).catch(console.error);
+    cargarAvatar(AVATAR_ACTUAL)
+      .then((a) => {
+        precargarSprites(a);
+        setAvatar(a);
+      })
+      .catch(console.error);
   }, []);
 
   // Las zonas transparentes dejan pasar los clics (ver atravesable.ts).
   useEffect(() => activarClicsAtravesables(), []);
 
-  // Ctrl+Alt+C (lo registra Rust): abre el bocadillo en "Hablar" y empieza a escuchar.
+  // Ctrl+Alt+C (lo registra Rust): abre el panel en "Hablar" y empieza a escuchar.
   useEffect(() => {
     const promesa = listen("invocar", () => {
       setPestana("hablar");
@@ -51,6 +65,14 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  // Sueño: tras 90 s sin que hagas nada (y con el panel cerrado) Chip se duerme; cualquier gesto lo despierta.
+  useEffect(() => {
+    setDormido(false);
+    if (abierto) return;
+    const id = window.setTimeout(() => setDormido(true), SUENO_MS);
+    return () => window.clearTimeout(id);
+  }, [esconderse.actividad, abierto]);
+
   // Vigilante: con cada tic del reloj, busca recordatorios que acaban de vencer.
   useEffect(() => {
     if (!partida || !avatar) return;
@@ -62,30 +84,67 @@ export default function App() {
     });
     setAlertas((antes) => [...antes, ...nuevos]);
     setPestana("hoy");
-    abrirPanel(true);
+    setAbierto(true);
     void mostrarVentana(); // si estaba escondido, reaparece
   }, [partida, ahora, avatar]);
 
-  const abrirPanel = (abrir: boolean) => setAbierto(abrir);
+  const alPensar = useCallback((p: boolean) => setPensando(p), []);
 
   if (!avatar) return null;
 
+  // Qué cara pone: manda lo más urgente.
+  const estado: Estado =
+    alertas.length > 0 ? "alerta"
+    : escuchando ? "escuchando"
+    : pensando ? "pensando"
+    : hablando ? "feliz"
+    : dormido ? "dormido"
+    : animoDelDia(partida, ahora) ?? "reposo";
+
+  const textoEstado: Record<keyof Avatar["sprites"], string> = {
+    reposo: "Aquí contigo",
+    parpadeo: "Aquí contigo",
+    feliz: hablando ? "Hablando…" : "¡Buen día! Las 3 hechas",
+    pensando: "Pensando…",
+    escuchando: "Te escucho",
+    alerta: "Tienes un aviso",
+    triste: "Quedan pendientes de hoy",
+    dormido: "Descansando",
+  };
+
+  const cambiarVoz = (v: boolean) => {
+    silenciar(v);
+    setSilenciado(v);
+    if (v) {
+      callar();
+      setHablando(false);
+    }
+  };
+
   return (
     <main className="escenario">
-      {/* El bocadillo siempre existe (así no se pierde la conversación); solo se oculta. */}
+      {/* El panel siempre existe (así no se pierde la conversación); solo se oculta. */}
       <section className="panel" hidden={!abierto}>
         {cargandoSesion ? null : session ? (
           <>
+            <header className="cabecera">
+              <img src={avatar.sprites[estado]} alt="" className="cabecera-cara" />
+              <div>
+                <strong>{avatar.nombre}</strong>
+                <div className="suave">{textoEstado[estado]}</div>
+              </div>
+            </header>
             <nav className="pestanas">
-              <button className={pestana === "hablar" ? "activa" : ""} onClick={() => setPestana("hablar")}>Hablar</button>
+              <button className={pestana === "hablar" ? "activa" : ""} onClick={() => setPestana("hablar")}>💬 Hablar</button>
               <button className={pestana === "hoy" ? "activa" : ""} onClick={() => setPestana("hoy")}>
-                Hoy{alertas.length > 0 ? " !" : ""}
+                📋 Hoy{alertas.length > 0 ? " !" : ""}
               </button>
+              <button className={pestana === "ajustes" ? "activa" : ""} onClick={() => setPestana("ajustes")}>⚙ Ajustes</button>
             </nav>
-            <div hidden={pestana !== "hablar"}>
-              <Chat avatar={avatar} partida={partida} alHablar={setHablando} alEscuchar={setEscuchando} invocacion={invocacion} />
+            <div className="contenido" hidden={pestana !== "hablar"}>
+              <Chat avatar={avatar} partida={partida} alHablar={setHablando} alEscuchar={setEscuchando} invocacion={invocacion} alPensar={alPensar} />
             </div>
-            <div hidden={pestana !== "hoy"}>
+            <div className="contenido" hidden={pestana !== "hoy"}>
               <Panel
                 partida={partida}
                 error={error}
@@ -93,11 +152,19 @@ export default function App() {
                 alertas={alertas}
                 alEntendido={() => setAlertas([])}
                 alRecargar={recargar}
-                estadoAviso={estadoAviso}
+              />
+            </div>
+            <div className="contenido" hidden={pestana !== "ajustes"}>
+              <Ajustes
+                avatar={avatar}
+                email={session.user.email ?? null}
                 minutosEsconder={esconderse.minutos}
                 opcionesEsconder={OPCIONES_MINUTOS}
                 alCambiarEsconder={esconderse.setMinutos}
+                silenciado={silenciado}
+                alCambiarVoz={cambiarVoz}
                 alProbarAviso={async () => setEstadoAviso(await notificar(avatar.nombre, { id: "prueba", title: "Esto es un aviso de prueba" }))}
+                estadoAviso={estadoAviso}
               />
             </div>
           </>
@@ -105,7 +172,7 @@ export default function App() {
           <Login />
         )}
       </section>
-      <Personaje avatar={avatar} alerta={alertas.length > 0} hablando={hablando} escuchando={escuchando} alHacerClic={() => abrirPanel(!abierto)} />
+      <Personaje avatar={avatar} estado={estado} alHacerClic={() => setAbierto(!abierto)} />
     </main>
   );
 }

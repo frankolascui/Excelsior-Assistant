@@ -49,7 +49,7 @@ export function useEsconderse(ocupado: boolean) {
     return () => window.clearTimeout(id); // cualquier cambio (actividad, ocupado…) cancela y reinicia
   }, [ocupado, minutos, actividad]);
 
-  return { minutos, setMinutos, marcarActividad };
+  return { minutos, setMinutos, marcarActividad, actividad };
 }
 
 /** Muestra la ventana (si estaba escondida) y le da el foco. */

@@ -333,3 +333,18 @@ Además, escuchar siempre el micrófono tiene un coste en CPU y en privacidad (l
 ## Siguiente
 
 Prueba de Vosk con "Oye Chip" (v2b). Si no es fiable, la alternativa que ya funciona es Ctrl+Alt+C.
+
+---
+
+## Panel, personalidad y avatar (18 dic)
+
+**Actualizar:** `git pull`, `npm install` y **cierra y abre otra vez** `npm run tauri dev` (la ventana ha cambiado de tamaño: 340×580).
+
+**Panel.** Ahora tiene cabecera (cara de Chip + estado) y tres pestañas:
+- 💬 **Hablar**: respuestas rápidas (¿Qué tengo hoy?, ¿Qué hago ahora?, Coffee Time, Resume mi semana) y «Nueva conversación».
+- 📋 **Hoy**: Las 3 con barra de progreso, agenda de hoy, recordatorios (atrasados en rojo).
+- ⚙ **Ajustes**: estilo de personalidad, notas para Chip, esconderse, voz, aviso de prueba y cerrar sesión.
+
+**Personalidad.** Hay tres estilos (Compañero, Entrenador, Zen) definidos en `public/avatares/robot-chip/avatar.json`, campo `personalidades`. Tus notas (hasta 600 caracteres, p. ej. «Llámame Nico») se guardan en este PC y tienen prioridad. Se aplican desde el siguiente mensaje.
+
+**Avatar.** Ocho caras: reposo, parpadeo, feliz, pensando, escuchando, alerta, triste, dormido. Chip se pone feliz si completas Las 3, triste a partir de las 20:00 si faltan, y se duerme tras 90 s sin actividad. Para añadir una cara nueva: un PNG en la carpeta del avatar y su nombre en `sprites` de `avatar.json`.

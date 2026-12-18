@@ -14,8 +14,8 @@
       {
         "label": "main",
         "title": "Excelsior Asistente",
-        "width": 320,
-        "height": 530,
+        "width": 340,
+        "height": 580,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,

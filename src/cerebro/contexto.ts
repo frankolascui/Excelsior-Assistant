@@ -1,6 +1,7 @@
 // Construye el "mensaje de sistema" para Gemini: quién es Chip y qué sabe de tu día.
 // La IA no ve tu partida entera: solo este resumen en texto (más barato y más privado).
 import type { Avatar } from "../avatar";
+import { textoPersonalidad } from "./personalidad";
 import { claveDia, lasTresDeHoy, type Partida } from "../excelsior/partida";
 import { ocurreEl } from "./agenda";
 
@@ -15,7 +16,7 @@ export function construirContexto(avatar: Avatar, partida: Partida | null, ahora
   const fecha = ahora.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const hora = ahora.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
-  lineas.push(avatar.personalidad);
+  lineas.push(textoPersonalidad(avatar));
   lineas.push(
     "Reglas: responde siempre en español, en 1-4 frases cortas salvo que te pidan más (tus respuestas se leen en voz alta). " +
       "No inventes tareas ni eventos: usa solo los datos de abajo. Si algo no está, dilo.",

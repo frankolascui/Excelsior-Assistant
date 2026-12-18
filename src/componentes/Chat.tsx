@@ -4,7 +4,7 @@ import type { Partida } from "../excelsior/partida";
 import { construirContexto, esCoffeeTime, PETICION_COFFEE_TIME } from "../cerebro/contexto";
 import { preguntar, type Audio, type Mensaje } from "../cerebro/chat";
 import { explicarErrorMicro, grabarVoz, type Grabacion } from "../cerebro/audio";
-import { callar, estaSilenciado, hablar, silenciar } from "../cerebro/voz";
+import { callar, hablar } from "../cerebro/voz";
 
 type Props = {
   avatar: Avatar;
@@ -12,15 +12,26 @@ type Props = {
   alHablar: (hablando: boolean) => void; // para animar al robot mientras habla
   alEscuchar: (escuchando: boolean) => void; // para que el robot "ponga la oreja" mientras grabas
   invocacion: number; // sube cada vez que pulsas el atajo: empieza a escuchar
+  alPensar: (pensando: boolean) => void; // para que el robot ponga cara de "pensando"
 };
 
-export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Props) {
+const RAPIDAS: { etiqueta: string; mensaje: string }[] = [
+  { etiqueta: "¿Qué tengo hoy?", mensaje: "¿Qué tengo hoy?" },
+  { etiqueta: "¿Qué hago ahora?", mensaje: "¿Qué debería hacer ahora mismo?" },
+  { etiqueta: "☕ Coffee Time", mensaje: "Coffee Time" },
+  { etiqueta: "Resume mi semana", mensaje: "Resúmeme mi semana" },
+];
+
+export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion, alPensar }: Props) {
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
-  const [silencio, setSilencio] = useState(estaSilenciado());
   const [error, setError] = useState<string | null>(null);
   const final = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    alPensar(pensando);
+  }, [pensando, alPensar]);
 
   // Baja el scroll al último mensaje.
   useEffect(() => {
@@ -102,19 +113,29 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
     if (invocacion > 0) void escucharRef.current();
   }, [invocacion]);
 
-  const alternarSilencio = () => {
-    silenciar(!silencio);
-    setSilencio(!silencio);
-    if (!silencio) {
-      callar();
-      alHablar(false);
-    }
+  const nuevaConversacion = () => {
+    callar();
+    alHablar(false);
+    setMensajes([]);
+    setError(null);
+    setUltimoAudio(null);
   };
 
   return (
     <div className="chat">
       <div className="chat-mensajes">
-        {mensajes.length === 0 && <p className="suave">Pregúntame lo que quieras, o escribe "Coffee Time".</p>}
+        {mensajes.length === 0 && (
+          <>
+            <p className="suave">Pregúntame lo que quieras. Prueba con una de estas:</p>
+            <div className="rapidas">
+              {RAPIDAS.map((r) => (
+                <button key={r.etiqueta} type="button" className="chip" onClick={() => void enviar(r.mensaje)} disabled={pensando}>
+                  {r.etiqueta}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {mensajes.map((m, i) => (
           <p key={i} className={m.rol === "chip" ? "msg-chip" : "msg-yo"}>
             {m.texto}
@@ -155,14 +176,11 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
         </button>
         <button disabled={pensando}>→</button>
       </form>
-      <div className="panel-botones">
-        <button className="enlace" onClick={() => void enviar("Coffee Time")} disabled={pensando}>
-          ☕ Coffee Time
+      {mensajes.length > 0 && (
+        <button type="button" className="enlace nueva" onClick={nuevaConversacion}>
+          ↺ Nueva conversación
         </button>
-        <button className="enlace" onClick={alternarSilencio}>
-          {silencio ? "🔇 Voz apagada" : "🔊 Voz encendida"}
-        </button>
-      </div>
+      )}
     </div>
   );
 }

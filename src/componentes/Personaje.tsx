@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Avatar } from "../avatar";
+import type { Avatar, Estado } from "../avatar";
 
 type Props = {
   avatar: Avatar;
-  alerta: boolean; // hay un recordatorio vencido: el robot se agita
-  hablando: boolean; // está hablando: da saltitos
-  escuchando: boolean; // te está oyendo: se queda atento
+  estado: Estado; // la cara que debe poner (la decide App)
   alHacerClic: () => void;
 };
 
-export function Personaje({ avatar, alerta, hablando, escuchando, alHacerClic }: Props) {
+export function Personaje({ avatar, estado, alHacerClic }: Props) {
   const [parpadeando, setParpadeando] = useState(false);
   // Dónde se pulsó el ratón (o null si no está pulsado).
   const pulsacion = useRef<{ x: number; y: number } | null>(null);
 
-  // Parpadeo: cada 3-6 segundos cierra los ojos durante 150 ms.
+  // Parpadeo: cada 3-6 segundos cierra los ojos durante 150 ms (solo en reposo).
   useEffect(() => {
     let temporizador: number;
     const programarParpadeo = () => {
@@ -45,13 +43,15 @@ export function Personaje({ avatar, alerta, hablando, escuchando, alHacerClic }:
     pulsacion.current = null;
   };
 
-  const sprite = parpadeando ? avatar.sprites.parpadeo : avatar.sprites.reposo;
+  // En reposo, de vez en cuando parpadea; en los demás estados, su cara propia.
+  const sprite = estado === "reposo" && parpadeando ? avatar.sprites.parpadeo : avatar.sprites[estado];
 
   return (
     <div className="personaje-caja">
-      {alerta && <span className="exclamacion">!</span>}
+      {estado === "alerta" && <span className="exclamacion">!</span>}
+      {estado === "dormido" && <span className="zzz">z z</span>}
       <img
-        className={["personaje", alerta && "alerta", hablando && "hablando", escuchando && "escuchando"].filter(Boolean).join(" ")}
+        className={`personaje estado-${estado}`}
         src={sprite}
         alt={avatar.nombre}
         draggable={false}

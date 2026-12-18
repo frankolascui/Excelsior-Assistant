@@ -40,27 +40,36 @@ body,
   animation: flotar 3s ease-in-out infinite;
 }
 
-.personaje.hablando {
-  animation: hablar 0.35s ease-in-out infinite;
+.personaje.estado-feliz { animation: hablar 0.6s ease-in-out infinite; }
+.personaje.estado-pensando { animation: pensar 1.6s ease-in-out infinite; }
+.personaje.estado-escuchando {
+  animation: escuchar 1.2s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(240, 169, 60, 0.8)); /* brillo naranja: "te estoy oyendo" */
 }
+.personaje.estado-alerta { animation: agitarse 0.5s ease-in-out infinite; }
+.personaje.estado-triste { animation: flotar 5s ease-in-out infinite; }
+.personaje.estado-dormido { animation: flotar 6s ease-in-out infinite; opacity: 0.7; }
 
 @keyframes hablar {
   0%, 100% { transform: translateY(0) scaleY(1); }
   50% { transform: translateY(-3px) scaleY(1.03); }
 }
-
-.personaje.escuchando {
-  animation: escuchar 1.2s ease-in-out infinite;
-  filter: drop-shadow(0 0 8px rgba(240, 169, 60, 0.8)); /* brillo naranja: "te estoy oyendo" */
+@keyframes pensar {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
 }
-
 @keyframes escuchar {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.04); }
 }
 
-.personaje.alerta {
-  animation: agitarse 0.5s ease-in-out infinite;
+.zzz {
+  position: absolute;
+  top: 10px;
+  right: 40px;
+  color: #a79fb8;
+  font-weight: 700;
+  animation: flotar 3s ease-in-out infinite;
 }
 
 .exclamacion {
@@ -91,11 +100,10 @@ body,
 /* ---------- Panel (bocadillo) ---------- */
 
 .panel {
-  width: 300px;
-  max-height: 340px;
+  width: 320px;
+  height: 390px;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
   box-sizing: border-box;
   padding: 10px 12px;
   background: #1a0b29;
@@ -103,6 +111,64 @@ body,
   border: 2px solid #424c6e;
   border-radius: 10px;
   user-select: text;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cabecera-cara { width: 36px; image-rendering: pixelated; }
+
+.contenido {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.contenido[hidden] { display: none !important; }
+
+.chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chat-mensajes { flex: 1; min-height: 0; overflow-y: auto; }
+.rapidas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.panel button.chip {
+  margin: 0;
+  background: #2a2f4a;
+  color: #ece6f5;
+  font-weight: 400;
+  border-radius: 14px;
+}
+.panel button.nueva { align-self: flex-start; }
+
+.tarjeta {
+  background: #0e0718;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.contador { float: right; color: #f0a93c; font-weight: 700; }
+.progreso { height: 6px; background: #2a2f4a; border-radius: 3px; overflow: hidden; margin: 4px 0 6px; }
+.progreso > div { height: 100%; background: #f0a93c; transition: width 0.3s; }
+.hora { color: #f0a93c; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.marca { color: #f0a93c; }
+.atrasado { color: #ff8a8a; }
+.estilos { display: flex; gap: 4px; }
+.panel button.estilo { flex: 1; margin: 0; background: #2a2f4a; color: #ece6f5; font-weight: 400; }
+.panel button.estilo.activo { background: #f0a93c; color: #1a0b29; font-weight: 600; }
+.fila { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
+.panel textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 70px;
+  resize: vertical;
+  padding: 6px;
+  border-radius: 6px;
+  border: 1px solid #424c6e;
+  background: #0e0718;
+  color: inherit;
+  font: inherit;
 }
 
 .panel-seccion + .panel-seccion {
@@ -206,11 +272,6 @@ body,
 .panel .pestanas button.activa {
   background: #f0a93c;
   color: #1a0b29;
-}
-
-.chat-mensajes {
-  max-height: 210px;
-  overflow-y: auto;
 }
 
 .msg-yo,

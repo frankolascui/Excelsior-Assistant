@@ -28,3 +28,8 @@ export function ocurreEl(e: Evento, dia: string): boolean {
   }
   return diaSemana(dia) === diaSemana(e.day); // weekly
 }
+
+/** Los eventos que caen en un día, ordenados por hora (los de «todo el día» primero). */
+export function eventosDeDia(eventos: Evento[] | undefined, dia: string): Evento[] {
+  return (eventos ?? []).filter((e) => ocurreEl(e, dia)).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+}
