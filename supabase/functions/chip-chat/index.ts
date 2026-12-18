@@ -95,7 +95,8 @@ async function atender(req: Request): Promise<Response> {
   // Usa una clave propia de Chip si existe; si no, la misma que Academy.
   const clave = Deno.env.get("CHIP_GEMINI_API_KEY") ?? Deno.env.get("GEMINI_API_KEY");
   if (!clave) return responder({ error: "Falta el secreto CHIP_GEMINI_API_KEY (o GEMINI_API_KEY) en Supabase" }, 500);
-  const modelo = modo === "coffee" ? MODELOS.coffee : MODELOS.chat;
+  // La voz usa el modelo más listo: entender español hablado es más difícil que leerlo.
+  const modelo = modo === "coffee" || conAudio ? MODELOS.coffee : MODELOS.chat;
 
   const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
     method: "POST",
@@ -121,7 +122,9 @@ async function atender(req: Request): Promise<Response> {
   const texto = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
   if (conAudio) {
     try {
-      const { transcripcion, respuesta } = JSON.parse(texto);
+      // A veces el modelo envuelve el JSON en un bloque de código (```json ... ```): lo quitamos.
+      const limpio = texto.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+      const { transcripcion, respuesta } = JSON.parse(limpio);
       return responder({ texto: String(respuesta || "…"), transcripcion: String(transcripcion ?? "") });
     } catch {
       return responder({ texto: texto || "…", transcripcion: "" }); // Gemini no devolvió JSON: usamos el texto tal cual
