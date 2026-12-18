@@ -299,6 +299,19 @@ supabase/functions/chip-chat  ← acepta `audio` y devuelve `transcripcion`
 - **Esconderse.** `useEsconderse` arranca un `setTimeout` solo cuando "no pasa nada" (bocadillo cerrado, sin hablar, sin escuchar, sin aviso). Cualquier clic o gesto cancela y reinicia la cuenta. Al acabar, `hide()` oculta la ventana, pero el programa sigue vivo.
 - **Un detalle de Windows:** con la ventana oculta, el navegador interno puede frenar los temporizadores. Los avisos de recordatorios podrían llegar con hasta un minuto de retraso.
 
+## El micrófono no capta
+
+Cuando grabas, el bocadillo enseña una **barra naranja de volumen**. Es la mejor pista:
+
+- **La barra se mueve al hablar, pero Chip no responde:** el micrófono llega bien. El fallo está después (la función de Supabase o Gemini), y el bocadillo debería enseñar un error.
+- **La barra no se mueve nada:** el sonido no llega. Mira el mensaje que sale en rojo, que ahora dice la causa:
+  - *Sin permiso:* Configuración de Windows, Privacidad y seguridad, Micrófono. Activa el acceso al micrófono y, **muy importante**, **«Permitir que las aplicaciones de escritorio accedan al micrófono»**. Chip cuenta como aplicación de escritorio.
+  - *No encuentra ningún micrófono:* Configuración, Sistema, Sonido, Entrada. Comprueba que el tuyo es el predeterminado y que el volumen de entrada no está a cero.
+  - *Ocupado:* otra aplicación (Discord, Teams, el navegador) lo tiene abierto. Ciérrala.
+- Si Windows nunca te preguntó el permiso y no hay error claro, es posible (esto es una hipótesis mía, no lo he comprobado) que el navegador interno de Chip lo haya denegado una vez y lo recuerde. Cierra Chip del todo y borra la carpeta `%LOCALAPPDATA%\com.nicolas.excelsiorasistente\EBWebView`; la próxima vez volverá a preguntar.
+
+Cambios de esta versión: el micrófono se «despierta» a mano si el navegador lo dejó en pausa (pasa con el atajo Ctrl+Alt+C, que no es un clic tuyo), y el nivel de voz ya no es fijo: Chip mide 0,4 s de ruido de fondo al empezar y exige tres veces ese volumen para considerar que hablas (nunca menos de 0,006). Antes un micrófono flojo podía no superar el umbral.
+
 ## Por qué aún no hay palabra clave ("Oye Chip")
 
 Lo he investigado y hay tres hechos:

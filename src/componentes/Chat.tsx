@@ -3,7 +3,7 @@ import type { Avatar } from "../avatar";
 import type { Partida } from "../excelsior/partida";
 import { construirContexto, esCoffeeTime, PETICION_COFFEE_TIME } from "../cerebro/contexto";
 import { preguntar, type Audio, type Mensaje } from "../cerebro/chat";
-import { grabarVoz, type Grabacion } from "../cerebro/audio";
+import { explicarErrorMicro, grabarVoz, type Grabacion } from "../cerebro/audio";
 import { callar, estaSilenciado, hablar, silenciar } from "../cerebro/voz";
 
 type Props = {
@@ -82,12 +82,12 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
       alEscuchar(false);
       grabacion.current = null;
       if (wav) await enviar("", { mime: "audio/wav", data: wav });
-      else setError("No te he oído. Pulsa 🎤 y habla.");
+      else setError("No te he oído (el medidor de volumen no se movió). Mira la guía: «El micrófono no capta».");
     } catch (e) {
       setEscuchando(false);
       alEscuchar(false);
       grabacion.current = null;
-      setError(`No puedo usar el micrófono: ${(e as Error).message}. Revisa Configuración de Windows → Privacidad → Micrófono.`);
+      setError(explicarErrorMicro(e));
     }
   };
 
@@ -116,6 +116,11 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
             {m.texto}
           </p>
         ))}
+        {escuchando && (
+          <div className="medidor" title="Volumen de tu voz">
+            <div className="medidor-barra" style={{ width: `${Math.min(100, nivel * 600)}%` }} />
+          </div>
+        )}
         {pensando && <p className="msg-chip suave">{avatar.nombre} está pensando…</p>}
         {error && <p className="error">{error}</p>}
         <div ref={final} />

@@ -7,7 +7,29 @@
 // Las funciones de arriba son PURAS (solo calculan, no tocan el micrófono), así se pueden probar.
 
 export const FRECUENCIA = 16_000; // muestras por segundo: suficiente para voz
-export const UMBRAL_VOZ = 0.015; // volumen mínimo para considerar que hablas (0 = silencio, 1 = máximo)
+export const UMBRAL_MINIMO = 0.006; // por debajo de esto, nunca se considera voz (micrófonos muy flojos)
+export const CALIBRACION_MS = 400; // al empezar, escuchamos 0,4 s de "ruido de fondo" para calibrar
+
+/**
+ * Volumen a partir del cual consideramos que hablas: 3 veces el ruido de fondo medido,
+ * pero nunca menos del mínimo. Así funciona igual con un micro flojo en una habitación
+ * silenciosa que con uno potente en una habitación con ruido.
+ */
+export function umbralAdaptativo(ruidoDeFondo: number): number {
+  return Math.max(UMBRAL_MINIMO, ruidoDeFondo * 3);
+}
+
+/** Traduce los errores del navegador a algo que se entienda. */
+export function explicarErrorMicro(e: unknown): string {
+  const nombre = (e as { name?: string })?.name;
+  if (nombre === "NotAllowedError" || nombre === "SecurityError")
+    return "Sin permiso para el micrófono. En Windows: Configuración, Privacidad y seguridad, Micrófono: activa «Permitir que las aplicaciones de escritorio accedan al micrófono».";
+  if (nombre === "NotFoundError" || nombre === "OverconstrainedError")
+    return "Windows no encuentra ningún micrófono. Comprueba que está conectado y que es el dispositivo de entrada predeterminado (Configuración, Sistema, Sonido, Entrada).";
+  if (nombre === "NotReadableError" || nombre === "AbortError")
+    return "El micrófono está ocupado por otra aplicación (Discord, Teams, el navegador…) o no responde. Ciérrala e inténtalo de nuevo.";
+  return `Fallo del micrófono (${nombre ?? String(e)}).`;
+}
 export const SILENCIO_FINAL_MS = 1_300; // tras hablar, este silencio = has terminado
 export const ESPERA_INICIO_MS = 6_000; // si en 6 s no dices nada, cancelamos
 export const MAXIMO_MS = 25_000; // tope de grabación
@@ -78,6 +100,9 @@ export async function grabarVoz(alNivel?: (nivel: number) => void): Promise<Grab
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
   });
   const contexto = new AudioContext({ sampleRate: FRECUENCIA });
+  // Si Chip se activó con el atajo de teclado (sin un clic tuyo en la ventana), el navegador puede
+  // dejar el audio "en pausa" y no llegaría ni un solo sonido. Lo despertamos a mano.
+  if (contexto.state === "suspended") await contexto.resume();
   const fuente = contexto.createMediaStreamSource(flujo);
   // ScriptProcessor está "obsoleto" pero funciona en WebView2 y es mucho más simple que un AudioWorklet.
   const procesador = contexto.createScriptProcessor(4096, 1, 1);
@@ -90,6 +115,8 @@ export async function grabarVoz(alNivel?: (nivel: number) => void): Promise<Grab
   const trozos: Float32Array[] = [];
   let hablaste = false;
   let ultimaVoz = 0;
+  let ruido = 0; // volumen máximo oído durante la calibración
+  let umbral = UMBRAL_MINIMO;
   const inicio = performance.now();
   let terminar!: (wav: string | null) => void;
   const resultado = new Promise<string | null>((r) => (terminar = r));
@@ -112,7 +139,14 @@ export async function grabarVoz(alNivel?: (nivel: number) => void): Promise<Grab
     const nivel = volumen(datos);
     alNivel?.(nivel);
 
-    if (nivel > UMBRAL_VOZ) {
+    // Durante los primeros 0,4 s no decidimos nada: solo medimos el ruido de fondo.
+    if (ahora - inicio < CALIBRACION_MS) {
+      ruido = Math.max(ruido, nivel);
+      umbral = umbralAdaptativo(ruido);
+      return;
+    }
+
+    if (nivel > umbral) {
       hablaste = true;
       ultimaVoz = ahora;
     }

@@ -257,3 +257,18 @@ body,
   border: 1px solid #424c6e;
   border-radius: 4px;
 }
+
+/* Medidor de volumen mientras grabas: si no se mueve al hablar, el micro no está llegando */
+.medidor {
+  height: 8px;
+  margin: 6px 0;
+  background: #0e0718;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.medidor-barra {
+  height: 100%;
+  background: #f0a93c;
+  transition: width 0.06s linear;
+}
