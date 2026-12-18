@@ -10,6 +10,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const MODELOS = {
   chat: "gemini-3.1-flash-lite", // rápido y barato, para hablar
   coffee: "gemini-flash-latest", // algo más listo, para planificar el día
+  respaldo: "gemini-2.5-flash", // por si los anteriores están saturados
 };
 
 // CORS: el robot es como una web en otro dominio; el navegador interno solo deja leer
@@ -96,28 +97,52 @@ async function atender(req: Request): Promise<Response> {
   const clave = Deno.env.get("CHIP_GEMINI_API_KEY") ?? Deno.env.get("GEMINI_API_KEY");
   if (!clave) return responder({ error: "Falta el secreto CHIP_GEMINI_API_KEY (o GEMINI_API_KEY) en Supabase" }, 500);
   // La voz usa el modelo más listo: entender español hablado es más difícil que leerlo.
-  const modelo = modo === "coffee" || conAudio ? MODELOS.coffee : MODELOS.chat;
+  const preferido = modo === "coffee" || conAudio ? MODELOS.coffee : MODELOS.chat;
+  // Si Google responde "mucha demanda" (503) o "demasiadas peticiones" (429), probamos el siguiente modelo.
+  const candidatos = [preferido, ...[MODELOS.chat, MODELOS.coffee, MODELOS.respaldo].filter((m) => m !== preferido)];
 
-  const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: sistema.slice(0, 30000) }] },
-      contents: recientes,
-      ...(conAudio && {
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: { transcripcion: { type: "STRING" }, respuesta: { type: "STRING" } },
-            required: ["transcripcion", "respuesta"],
-          },
+  const cuerpo = JSON.stringify({
+    systemInstruction: { parts: [{ text: sistema.slice(0, 30000) }] },
+    contents: recientes,
+    ...(conAudio && {
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "OBJECT",
+          properties: { transcripcion: { type: "STRING" }, respuesta: { type: "STRING" } },
+          required: ["transcripcion", "respuesta"],
         },
-      }),
+      },
     }),
   });
-  const json = await respuesta.json();
-  if (!respuesta.ok) return responder({ error: json?.error?.message ?? "Gemini ha fallado" }, 502);
+
+  // deno-lint-ignore no-explicit-any
+  let json: any = null;
+  let ultimoError = "Gemini ha fallado";
+  let ultimoEstado = 502;
+  for (const modelo of candidatos) {
+    const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
+      body: cuerpo,
+    });
+    const datos = await respuesta.json().catch(() => null);
+    if (respuesta.ok) {
+      json = datos;
+      break;
+    }
+    ultimoError = datos?.error?.message ?? ultimoError;
+    ultimoEstado = respuesta.status;
+    // Solo reintentamos con otro modelo si es un problema pasajero; un error nuestro (400, 403…) no se arregla cambiando de modelo.
+    if (![429, 500, 503].includes(respuesta.status)) break;
+  }
+  if (!json) {
+    const ocupado = [429, 503].includes(ultimoEstado);
+    return responder(
+      { error: ocupado ? "Gemini está saturado ahora mismo (probé varios modelos). Espera un minuto y vuelve a intentarlo." : ultimoError },
+      ocupado ? 503 : 502,
+    );
+  }
 
   const texto = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
   if (conAudio) {
