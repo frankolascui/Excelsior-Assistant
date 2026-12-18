@@ -42,6 +42,19 @@ export function volumen(muestras: Float32Array): number {
   return Math.sqrt(suma / muestras.length);
 }
 
+/**
+ * Sube el volumen de la grabación si ha quedado muy baja (hasta 20 veces), para que el pico más alto
+ * llegue a 0,9. Un micrófono flojo da un audio casi inaudible y Gemini responde «no se entiende».
+ * Si la grabación ya suena fuerte, no se toca.
+ */
+export function normalizar(trozos: Float32Array[]): Float32Array[] {
+  let pico = 0;
+  for (const t of trozos) for (let i = 0; i < t.length; i++) pico = Math.max(pico, Math.abs(t[i]));
+  if (pico === 0 || pico >= 0.5) return trozos;
+  const ganancia = Math.min(20, 0.9 / pico);
+  return trozos.map((t) => t.map((m) => m * ganancia));
+}
+
 /** Junta los trozos grabados y los empaqueta como archivo WAV (16 bits, mono). */
 export function codificarWav(trozos: Float32Array[], frecuencia: number): Uint8Array {
   const total = trozos.reduce((n, t) => n + t.length, 0);
@@ -130,7 +143,7 @@ export async function grabarVoz(alNivel?: (nivel: number) => void): Promise<Grab
     flujo.getTracks().forEach((t) => t.stop()); // apaga el micrófono (se va la luz de "grabando")
     void contexto.close();
     alNivel?.(0);
-    terminar(valido && hablaste ? aBase64(codificarWav(trozos, FRECUENCIA)) : null);
+    terminar(valido && hablaste ? aBase64(codificarWav(normalizar(trozos), FRECUENCIA)) : null);
   };
 
   procesador.onaudioprocess = (e) => {

@@ -62,6 +62,7 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
   const grabacion = useRef<Grabacion | null>(null);
   const [escuchando, setEscuchando] = useState(false);
   const [nivel, setNivel] = useState(0);
+  const [ultimoAudio, setUltimoAudio] = useState<string | null>(null); // para oír lo que se grabó
 
   const escuchar = async () => {
     if (escuchando) {
@@ -81,7 +82,10 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
       setEscuchando(false);
       alEscuchar(false);
       grabacion.current = null;
-      if (wav) await enviar("", { mime: "audio/wav", data: wav });
+      if (wav) {
+        setUltimoAudio(`data:audio/wav;base64,${wav}`);
+        await enviar("", { mime: "audio/wav", data: wav });
+      }
       else setError("No te he oído (el medidor de volumen no se movió). Mira la guía: «El micrófono no capta».");
     } catch (e) {
       setEscuchando(false);
@@ -116,6 +120,12 @@ export function Chat({ avatar, partida, alHablar, alEscuchar, invocacion }: Prop
             {m.texto}
           </p>
         ))}
+        {ultimoAudio && !escuchando && (
+          <p className="suave">
+            Lo que se grabó:{" "}
+            <audio controls src={ultimoAudio} style={{ height: 28, width: "100%" }} />
+          </p>
+        )}
         {escuchando && (
           <div className="medidor" title="Volumen de tu voz">
             <div className="medidor-barra" style={{ width: `${Math.min(100, nivel * 600)}%` }} />

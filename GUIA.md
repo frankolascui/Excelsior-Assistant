@@ -312,6 +312,14 @@ Cuando grabas, el bocadillo enseña una **barra naranja de volumen**. Es la mejo
 
 Cambios de esta versión: el micrófono se «despierta» a mano si el navegador lo dejó en pausa (pasa con el atajo Ctrl+Alt+C, que no es un clic tuyo), y el nivel de voz ya no es fijo: Chip mide 0,4 s de ruido de fondo al empezar y exige tres veces ese volumen para considerar que hablas (nunca menos de 0,006). Antes un micrófono flojo podía no superar el umbral.
 
+## Sale «🎤 (no se entiende)»
+
+Significa que **el micrófono sí funciona**: el audio llegó a Gemini, pero no pudo sacar palabras. Causas posibles:
+
+1. **Audio demasiado bajo.** Los micrófonos flojos dan un audio casi inaudible. Ahora Chip lo sube de volumen (hasta 20 veces) antes de enviarlo.
+2. **No grabó tu voz.** Bajo la conversación hay un reproductor **«Lo que se grabó»**: pulsa ▶ y escúchalo. Si suena vacío, con ruido, cortado o muy bajo, el problema está en la captura. Si suena bien, el problema está en Gemini o en la función.
+3. **El modelo.** `gemini-3.1-flash-lite` está pensado para ser rápido y barato; no he podido comprobar lo bien que entiende audio en español. Si el audio suena bien y aun así no lo entiende, la prueba siguiente es usar el modelo `gemini-flash-latest` también para voz.
+
 ## Por qué aún no hay palabra clave ("Oye Chip")
 
 Lo he investigado y hay tres hechos:
