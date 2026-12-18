@@ -116,30 +116,43 @@ async function atender(req: Request): Promise<Response> {
     }),
   });
 
+  // ¿Es un fallo pasajero de Google (saturación, límite, caída breve)? Entonces merece la pena reintentar.
+  // Miramos el código HTTP Y el texto, porque Google no siempre usa el mismo código para «mucha demanda».
+  const pasajero = (estado: number, mensaje: string) =>
+    [408, 429, 500, 502, 503, 504, 529].includes(estado) || /high demand|overloaded|unavailable|try again|quota/i.test(mensaje);
+
   // deno-lint-ignore no-explicit-any
   let json: any = null;
   let ultimoError = "Gemini ha fallado";
   let ultimoEstado = 502;
-  for (const modelo of candidatos) {
-    const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
-      body: cuerpo,
-    });
-    const datos = await respuesta.json().catch(() => null);
-    if (respuesta.ok) {
-      json = datos;
-      break;
+  // Dos rondas: recorremos los modelos y, si todos fallan por algo pasajero, esperamos 1,5 s y repetimos una vez.
+  rondas: for (let ronda = 0; ronda < 2; ronda++) {
+    for (const modelo of candidatos) {
+      const respuesta = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
+        body: cuerpo,
+      });
+      const datos = await respuesta.json().catch(() => null);
+      if (respuesta.ok) {
+        json = datos;
+        break rondas;
+      }
+      ultimoError = datos?.error?.message ?? ultimoError;
+      ultimoEstado = respuesta.status;
+      // Un error nuestro (400, 403, 404…) no se arregla cambiando de modelo ni esperando.
+      if (!pasajero(ultimoEstado, ultimoError)) break rondas;
     }
-    ultimoError = datos?.error?.message ?? ultimoError;
-    ultimoEstado = respuesta.status;
-    // Solo reintentamos con otro modelo si es un problema pasajero; un error nuestro (400, 403…) no se arregla cambiando de modelo.
-    if (![429, 500, 503].includes(respuesta.status)) break;
+    if (ronda === 0) await new Promise((r) => setTimeout(r, 1500));
   }
   if (!json) {
-    const ocupado = [429, 503].includes(ultimoEstado);
+    const ocupado = pasajero(ultimoEstado, ultimoError);
     return responder(
-      { error: ocupado ? "Gemini está saturado ahora mismo (probé varios modelos). Espera un minuto y vuelve a intentarlo." : ultimoError },
+      {
+        error: ocupado
+          ? `Gemini está saturado ahora mismo (probé ${candidatos.length} modelos, dos veces). Espera un minuto y vuelve a intentarlo. [Google dijo ${ultimoEstado}: ${ultimoError}]`
+          : `Gemini rechazó la petición (${ultimoEstado}): ${ultimoError}`,
+      },
       ocupado ? 503 : 502,
     );
   }
