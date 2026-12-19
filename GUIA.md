@@ -362,3 +362,13 @@ Pasos: `git pull`, `npm install` (hay librerías nuevas: three y @pixiv/three-vr
 **Memoria:** con Chip a la vista va a máxima calidad (texturas originales, 60 fps). Al esconderse (botón «Ocultar» del panel o a los 2 min sin usarlo) el 3D se descarga de memoria y se vuelve a cargar al reaparecer. Los minutos se cambian en Ajustes.
 
 Los estados de Chip se convierten en expresiones del modelo (feliz, triste, sorprendida, relajada), parpadea, respira, mueve la boca al hablar y baja la cabeza al dormirse.
+
+---
+
+## Transcripción con Whisper (Groq) — opcional (19 dic)
+
+La función `chip-chat` usa Whisper (modelo `whisper-large-v3-turbo` de Groq) para transcribir tu voz **si existe el secreto `GROQ_API_KEY`** en Supabase. Si no existe, o Groq falla, sigue usando Gemini como antes. Con Groq, Gemini solo recibe el texto.
+
+Pasos: crear cuenta y clave en console.groq.com → en Supabase, Edge Functions → Secrets, añadir `GROQ_API_KEY` → volver a desplegar `chip-chat` con el código nuevo (`asistente/supabase/chip-chat-index.ts`).
+
+Ojo: con esto tu audio se envía a Groq además de a Gemini.

@@ -75,12 +75,43 @@ async function atender(req: Request): Promise<Response> {
 
   // Mensaje de voz: se adjunta al último turno. Gemini lo escucha, lo transcribe y contesta,
   // todo en una sola llamada. Limitamos el tamaño (≈ 25 s de audio) para proteger tu cuota.
-  const conAudio = audio !== undefined;
+  let conAudio = audio !== undefined;
+  let transcripcionGroq: string | null = null; // si Whisper (Groq) transcribe, Gemini solo recibe texto
   if (conAudio) {
     if (audio.mime !== "audio/wav" || typeof audio.data !== "string" || audio.data.length > 1_500_000) {
       return responder({ error: "Audio no válido o demasiado largo" }, 400);
     }
     const ultimo = recientes[recientes.length - 1];
+    // Opcional: Whisper en Groq transcribe mejor y más rápido. Solo si existe el secreto GROQ_API_KEY.
+    const claveGroq = Deno.env.get("GROQ_API_KEY");
+    if (claveGroq) {
+      try {
+        const bytes = Uint8Array.from(atob(audio.data), (c) => c.charCodeAt(0));
+        const form = new FormData();
+        form.append("file", new Blob([bytes], { type: "audio/wav" }), "voz.wav");
+        form.append("model", "whisper-large-v3-turbo");
+        form.append("language", "es");
+        form.append("response_format", "json");
+        form.append("temperature", "0");
+        const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${claveGroq}` },
+          body: form,
+        });
+        if (r.ok) {
+          transcripcionGroq = String((await r.json()).text ?? "").trim();
+        } else {
+          console.error("Groq", r.status, (await r.text()).slice(0, 300)); // si falla, seguimos con Gemini
+        }
+      } catch (e) {
+        console.error("Groq", e);
+      }
+    }
+    if (transcripcionGroq !== null) {
+      if (!transcripcionGroq) return responder({ texto: "No te he entendido bien, ¿me lo repites?", transcripcion: "" });
+      ultimo.parts = [{ text: transcripcionGroq.slice(0, 4000) }];
+      conAudio = false;
+    } else
     ultimo.parts = [
       {
         text:
@@ -168,5 +199,5 @@ async function atender(req: Request): Promise<Response> {
       return responder({ texto: texto || "…", transcripcion: "" }); // Gemini no devolvió JSON: usamos el texto tal cual
     }
   }
-  return responder({ texto: texto || "…" });
+  return responder(transcripcionGroq !== null ? { texto: texto || "…", transcripcion: transcripcionGroq } : { texto: texto || "…" });
 }
