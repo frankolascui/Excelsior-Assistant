@@ -29,6 +29,30 @@ const EXPRESION: Record<Estado, [string, number]> = {
 };
 const OTRAS = ["happy", "relaxed", "surprised", "sad"];
 
+/** Las texturas de 2048×2048 pesan ~22 MB cada una en memoria; a este tamaño de pantalla con 1024 basta. */
+function reducirTexturas(raiz: THREE.Object3D, maximo = 1024) {
+  const hechas = new Set<THREE.Texture>();
+  raiz.traverse((obj) => {
+    const material = (obj as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(material) ? material : material ? [material] : []) {
+      for (const valor of Object.values(m)) {
+        if (!(valor instanceof THREE.Texture) || hechas.has(valor)) continue;
+        hechas.add(valor);
+        const img = valor.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+        if (!img || img.width <= maximo || img.height <= maximo) continue;
+        const k = maximo / Math.max(img.width, img.height);
+        const lienzo = document.createElement("canvas");
+        lienzo.width = Math.round(img.width * k);
+        lienzo.height = Math.round(img.height * k);
+        lienzo.getContext("2d")!.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+        (img as { close?: () => void }).close?.(); // libera la copia grande (ImageBitmap)
+        valor.image = lienzo;
+        valor.needsUpdate = true;
+      }
+    }
+  });
+}
+
 export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Lo que cambia con el tiempo lo leemos desde una ref para no reconstruir la escena.
@@ -45,7 +69,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
       alFallar(`No se pudo iniciar WebGL: ${(e as Error).message}`);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(1); // más nítido con 2, pero gasta el doble de memoria y de GPU
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     renderer.setClearColor(0x000000, 0);
 
@@ -68,6 +92,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
         const h = vrm.humanoid;
         h.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.2);
         h.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.2);
+        reducirTexturas(vrm.scene);
         escena.add(vrm.scene);
         // Encuadre: cuerpo completo, mirando de frente.
         camara.position.set(0, 0.84, 4.35);
@@ -89,9 +114,16 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
     let sigParpadeo = 2;
     let parpadeo = 0;
     let id = 0;
+    let acumulado = 0;
     const bucle = () => {
       id = requestAnimationFrame(bucle);
+      if (document.hidden) return; // ventana oculta: no dibujamos
       const dt = Math.min(reloj.getDelta(), 0.1);
+      // Máximo ~30 fotogramas por segundo (a 60 gastaba el doble de CPU/GPU sin que se note).
+      acumulado += dt;
+      if (acumulado < 1 / 30) return;
+      const paso = acumulado;
+      acumulado = 0;
       const t = reloj.elapsedTime;
       if (vrm) {
         const { estado: est, hablando: habla } = vivo.current;
@@ -119,7 +151,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
           cabeza.rotation.z += ((est === "pensando" ? 0.12 : 0) + Math.sin(t * 0.8) * 0.02 - cabeza.rotation.z) * Math.min(1, dt * 5);
           cabeza.rotation.x += (inclinar - cabeza.rotation.x) * Math.min(1, dt * 5);
         }
-        vrm.update(dt);
+        vrm.update(paso);
       }
       renderer.render(escena, camara);
     };
