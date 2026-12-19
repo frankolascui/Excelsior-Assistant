@@ -47,7 +47,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
       alFallar(`No se pudo iniciar WebGL: ${(e as Error).message}`);
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // máxima calidad mientras está a la vista
+    renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 2), 3)); // al menos 2×: dibuja al doble y reduce, lo que suaviza los contornos (supermuestreo)
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     renderer.setClearColor(0x000000, 0);
 
