@@ -14,6 +14,7 @@ type Props = {
   alCambiarVoz: (silenciado: boolean) => void;
   alProbarAviso: () => void;
   estadoAviso: string | null;
+  fallo3d: string | null; // por qué no se ve el avatar 3D (null = va bien)
 };
 
 export function Ajustes(p: Props) {
@@ -69,6 +70,13 @@ export function Ajustes(p: Props) {
         </div>
         {p.estadoAviso && <p className="suave">{p.estadoAviso}</p>}
       </div>
+
+      {p.fallo3d && (
+        <div className="tarjeta aviso">
+          <h2>Avatar 3D</h2>
+          <p className="error">{p.fallo3d}</p>
+        </div>
+      )}
 
       <div className="tarjeta">
         <h2>Cuenta</h2>

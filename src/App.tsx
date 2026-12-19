@@ -33,7 +33,7 @@ export default function App() {
   const [escuchando, setEscuchando] = useState(false); // Chip te está oyendo (micrófono abierto)
   const [pensando, setPensando] = useState(false); // Chip espera la respuesta de Gemini
   const [dormido, setDormido] = useState(false);
-  const [fallo3d, setFallo3d] = useState(false); // sin modelo .vrm (o sin WebGL): se usa el pixel art
+  const [fallo3d, setFallo3d] = useState<string | null>(null); // sin modelo .vrm (o sin WebGL): se usa el pixel art
   const [silenciado, setSilenciado] = useState(estaSilenciado());
   const [invocacion, setInvocacion] = useState(0); // sube con cada Ctrl+Alt+C
   const { session, cargandoSesion, partida, error, recargar } = useExcelsior();
@@ -90,7 +90,7 @@ export default function App() {
     void mostrarVentana(); // si estaba escondido, reaparece
   }, [partida, ahora, avatar]);
 
-  const alFallar3d = useCallback(() => setFallo3d(true), []);
+  const alFallar3d = useCallback((motivo: string) => setFallo3d(motivo), []);
   const alPensar = useCallback((p: boolean) => setPensando(p), []);
 
   if (!avatar) return null;
@@ -168,6 +168,7 @@ export default function App() {
                 alCambiarVoz={cambiarVoz}
                 alProbarAviso={async () => setEstadoAviso(await notificar(avatar.nombre, { id: "prueba", title: "Esto es un aviso de prueba" }))}
                 estadoAviso={estadoAviso}
+                fallo3d={fallo3d}
               />
             </div>
           </>
@@ -175,7 +176,7 @@ export default function App() {
           <Login />
         )}
       </section>
-      {fallo3d ? (
+      {fallo3d !== null ? (
         <Personaje avatar={avatar} estado={estado} alHacerClic={() => setAbierto(!abierto)} />
       ) : (
         <Personaje3D estado={estado} hablando={hablando} alHacerClic={() => setAbierto(!abierto)} alFallar={alFallar3d} />

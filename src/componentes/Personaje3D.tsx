@@ -13,7 +13,7 @@ type Props = {
   estado: Estado;
   hablando: boolean;
   alHacerClic: () => void;
-  alFallar: () => void; // si no hay modelo o no se puede dibujar, App vuelve al pixel art
+  alFallar: (motivo: string) => void; // si no hay modelo o no se puede dibujar, App vuelve al pixel art
 };
 
 // Expresión de cada estado (las preset estándar de VRM 1.0) y cuánto se aplica.
@@ -41,8 +41,8 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: true });
-    } catch {
-      alFallar();
+    } catch (e) {
+      alFallar(`No se pudo iniciar WebGL: ${(e as Error).message}`);
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -74,7 +74,15 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
         camara.lookAt(0, 1.22, 0);
       },
       undefined,
-      () => alFallar(),
+      (e) => {
+        console.error("Avatar 3D:", e);
+        const msg = (e as Error)?.message ?? String(e);
+        alFallar(
+          /JSON|Unexpected token|<!DOCTYPE|404/i.test(msg)
+            ? "No encuentro el archivo public/avatares/vtuber/modelo.vrm (¿lo copiaste con ese nombre exacto?)"
+            : `No se pudo cargar el modelo: ${msg}`,
+        );
+      },
     );
 
     const reloj = new THREE.Clock();
