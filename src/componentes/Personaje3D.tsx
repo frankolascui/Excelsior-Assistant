@@ -163,6 +163,8 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
       cancelAnimationFrame(id);
       if (vrm) VRMUtils.deepDispose(vrm.scene);
       renderer.dispose();
+      renderer.forceContextLoss(); // suelta de verdad el contexto WebGL (sin esto WebView2 se queda con la memoria)
+      renderer.info.reset();
     };
   }, [alFallar]);
 
