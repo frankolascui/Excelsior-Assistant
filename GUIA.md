@@ -348,3 +348,15 @@ Prueba de Vosk con "Oye Chip" (v2b). Si no es fiable, la alternativa que ya func
 **Personalidad.** Hay tres estilos (Compañero, Entrenador, Zen) definidos en `public/avatares/robot-chip/avatar.json`, campo `personalidades`. Tus notas (hasta 600 caracteres, p. ej. «Llámame Nico») se guardan en este PC y tienen prioridad. Se aplican desde el siguiente mensaje.
 
 **Avatar.** Ocho caras: reposo, parpadeo, feliz, pensando, escuchando, alerta, triste, dormido. Chip se pone feliz si completas Las 3, triste a partir de las 20:00 si faltan, y se duerme tras 90 s sin actividad. Para añadir una cara nueva: un PNG en la carpeta del avatar y su nombre en `sprites` de `avatar.json`.
+
+---
+
+## Avatar 3D (VRM) — prueba inicial (19 dic)
+
+Chip ahora dibuja un modelo 3D si existe el archivo `public/avatares/vtuber/modelo.vrm`; si no existe (o no hay WebGL) usa el robot de píxeles.
+
+**El .vrm NO está en GitHub** (su licencia prohíbe redistribuirlo y el repo es público). Copia tu archivo en esa ruta con ese nombre exacto.
+
+Pasos: `git pull`, `npm install` (hay librerías nuevas: three y @pixiv/three-vrm), copia el `.vrm` y reinicia `npm run tauri dev` (la ventana ahora mide 340×640).
+
+Los estados de Chip se convierten en expresiones del modelo (feliz, triste, sorprendida, relajada), parpadea, respira, mueve la boca al hablar y baja la cabeza al dormirse.

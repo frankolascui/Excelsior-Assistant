@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Modelo 3D personal: su licencia prohíbe redistribuirlo, el repo es público
+public/avatares/vtuber/*.vrm
