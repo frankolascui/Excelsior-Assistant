@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Avatar } from "../avatar";
 import { guardarEstilo, guardarNotas, leerEstilo, leerNotas, MAX_NOTAS } from "../cerebro/personalidad";
+import { guardarContorno, leerContorno, type Contorno } from "./Personaje3D";
 import { cerrarSesion } from "../excelsior/cliente";
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
 export function Ajustes(p: Props) {
   const [estilo, setEstilo] = useState(() => leerEstilo(p.avatar));
   const [notas, setNotas] = useState(leerNotas);
+  const [contorno, setContorno] = useState<Contorno>(leerContorno);
 
   const elegirEstilo = (id: string) => {
     guardarEstilo(id);
@@ -69,6 +71,18 @@ export function Ajustes(p: Props) {
           <button className="enlace" onClick={p.alProbarAviso}>Probar aviso</button>
         </div>
         {p.estadoAviso && <p className="suave">{p.estadoAviso}</p>}
+      </div>
+
+      <div className="tarjeta">
+        <h2>Contorno del avatar 3D</h2>
+        <div className="estilos">
+          {(["normal", "fino", "ninguno"] as Contorno[]).map((c) => (
+            <button key={c} className={c === contorno ? "estilo activo" : "estilo"} onClick={() => { guardarContorno(c); setContorno(c); }}>
+              {c[0].toUpperCase() + c.slice(1)}
+            </button>
+          ))}
+        </div>
+        <p className="suave">Se aplica la próxima vez que Chip aparezca (Ocultar y volver a llamarlo).</p>
       </div>
 
       {p.fallo3d && (

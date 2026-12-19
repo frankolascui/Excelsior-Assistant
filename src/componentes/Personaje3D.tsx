@@ -7,6 +7,26 @@ import { VRMLoaderPlugin, VRMUtils, type VRM } from "@pixiv/three-vrm";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Estado } from "../avatar";
 
+const CLAVE_CONTORNO = "chip-contorno";
+export type Contorno = "normal" | "fino" | "ninguno";
+export const leerContorno = (): Contorno => (localStorage.getItem(CLAVE_CONTORNO) as Contorno) || "fino";
+export const guardarContorno = (c: Contorno) => localStorage.setItem(CLAVE_CONTORNO, c);
+
+/** El contorno negro del estilo toon se ve dentado cuando el personaje es pequeño: lo adelgazamos o quitamos. */
+function ajustarContorno(raiz: THREE.Object3D, modo: Contorno) {
+  if (modo === "normal") return;
+  raiz.traverse((obj) => {
+    const material = (obj as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const m of Array.isArray(material) ? material : material ? [material] : []) {
+      const mt = m as unknown as { outlineWidthFactor?: number; outlineWidthMode?: string };
+      if (mt.outlineWidthFactor === undefined) continue; // no es un material MToon
+      if (modo === "ninguno") mt.outlineWidthMode = "none";
+      else mt.outlineWidthFactor *= 0.4;
+      m.needsUpdate = true;
+    }
+  });
+}
+
 export const RUTA_MODELO_3D = "/avatares/vtuber/modelo.vrm";
 
 type Props = {
@@ -32,18 +52,23 @@ const OTRAS = ["happy", "relaxed", "surprised", "sad"];
 const h = (v: VRM, hueso: "leftUpperArm" | "rightUpperArm" | "leftLowerArm" | "rightLowerArm") => v.humanoid.getNormalizedBoneNode(hueso);
 
 export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const contenedor = useRef<HTMLDivElement>(null);
   // Lo que cambia con el tiempo lo leemos desde una ref para no reconstruir la escena.
   const vivo = useRef({ estado, hablando });
   vivo.current = { estado, hablando };
   const pulsacion = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    const el = canvas.current!;
+    // El <canvas> se crea aquí (no en el JSX): tras forceContextLoss un canvas ya no sirve, y React
+    // en desarrollo monta cada efecto dos veces. Así cada montaje tiene su canvas nuevo.
+    const el = document.createElement("canvas");
+    el.className = "lienzo3d";
+    contenedor.current!.appendChild(el);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas: el, alpha: true, antialias: true });
     } catch (e) {
+      el.remove();
       alFallar(`No se pudo iniciar WebGL: ${(e as Error).message}`);
       return;
     }
@@ -81,6 +106,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
         hum.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.2);
         hum.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.2);
         if (vrm.lookAt) vrm.lookAt.target = mirada; // los ojos siguen al ratón
+        ajustarContorno(vrm.scene, leerContorno());
         escena.add(vrm.scene);
         // Encuadre: cuerpo completo, mirando de frente.
         camara.position.set(0, 0.84, 4.35);
@@ -165,6 +191,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
       renderer.dispose();
       renderer.forceContextLoss(); // suelta de verdad el contexto WebGL (sin esto WebView2 se queda con la memoria)
       renderer.info.reset();
+      el.remove();
     };
   }, [alFallar]);
 
@@ -188,7 +215,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
     <div className="personaje-caja personaje-caja-3d">
       {estado === "alerta" && <span className="exclamacion">!</span>}
       {estado === "dormido" && <span className="zzz">z z</span>}
-      <canvas ref={canvas} className="personaje personaje3d" onMouseDown={alPulsar} onMouseMove={alMover} onMouseUp={alSoltar} />
+      <div ref={contenedor} className="personaje personaje3d" onMouseDown={alPulsar} onMouseMove={alMover} onMouseUp={alSoltar} />
     </div>
   );
 }
