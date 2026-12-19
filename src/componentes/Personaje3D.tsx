@@ -69,9 +69,9 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
         h.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.2);
         h.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.2);
         escena.add(vrm.scene);
-        // Encuadre: busto (cabeza y torso), mirando de frente.
-        camara.position.set(0, 1.28, 1.9);
-        camara.lookAt(0, 1.22, 0);
+        // Encuadre: cuerpo completo, mirando de frente.
+        camara.position.set(0, 0.84, 4.35);
+        camara.lookAt(0, 0.82, 0);
       },
       undefined,
       (e) => {
