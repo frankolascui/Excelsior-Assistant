@@ -8,11 +8,11 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 const CLAVE = "chip-esconderse-min";
-export const OPCIONES_MINUTOS = [0, 1, 5, 15, 30]; // 0 = nunca
+export const OPCIONES_MINUTOS = [0, 1, 2, 5, 15, 30]; // 0 = nunca
 
 export function leerMinutos(): number {
   const guardado = localStorage.getItem(CLAVE);
-  return guardado === null ? 5 : Number(guardado); // por defecto, 5 minutos
+  return guardado === null ? 2 : Number(guardado); // por defecto, 2 minutos
 }
 
 /**
@@ -21,6 +21,7 @@ export function leerMinutos(): number {
  */
 export function useEsconderse(ocupado: boolean) {
   const [minutos, setMinutosEstado] = useState(leerMinutos);
+  const [oculto, setOculto] = useState(false); // la ventana está escondida: App descarga el 3D para liberar memoria
   const [actividad, setActividad] = useState(0); // sube con cada gesto tuyo; reinicia el reloj
 
   const marcarActividad = useCallback(() => setActividad((n) => n + 1), []);
@@ -38,18 +39,30 @@ export function useEsconderse(ocupado: boolean) {
 
   // Rust avisa con "mostrado" cada vez que reaparece la ventana (bandeja, atajo…): reiniciamos la cuenta.
   useEffect(() => {
-    const promesa = listen("mostrado", marcarActividad);
+    const promesa = listen("mostrado", () => {
+      setOculto(false);
+      marcarActividad();
+    });
     return () => void promesa.then((quitar) => quitar());
   }, [marcarActividad]);
 
   // La cuenta atrás: si no estás haciendo nada durante `minutos`, se oculta.
   useEffect(() => {
     if (ocupado || minutos === 0) return;
-    const id = window.setTimeout(() => void getCurrentWindow().hide(), minutos * 60_000);
+    const id = window.setTimeout(() => {
+      setOculto(true);
+      void getCurrentWindow().hide();
+    }, minutos * 60_000);
     return () => window.clearTimeout(id); // cualquier cambio (actividad, ocupado…) cancela y reinicia
   }, [ocupado, minutos, actividad]);
 
-  return { minutos, setMinutos, marcarActividad, actividad };
+  /** Botón «Ocultar»: esconde ya, sin esperar la cuenta atrás. */
+  const esconderAhora = useCallback(() => {
+    setOculto(true);
+    void getCurrentWindow().hide();
+  }, []);
+
+  return { minutos, setMinutos, marcarActividad, actividad, oculto, esconderAhora };
 }
 
 /** Muestra la ventana (si estaba escondida) y le da el foco. */

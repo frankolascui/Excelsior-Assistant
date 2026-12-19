@@ -29,29 +29,7 @@ const EXPRESION: Record<Estado, [string, number]> = {
 };
 const OTRAS = ["happy", "relaxed", "surprised", "sad"];
 
-/** Las texturas de 2048×2048 pesan ~22 MB cada una en memoria; a este tamaño de pantalla con 1024 basta. */
-function reducirTexturas(raiz: THREE.Object3D, maximo = 1024) {
-  const hechas = new Set<THREE.Texture>();
-  raiz.traverse((obj) => {
-    const material = (obj as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-    for (const m of Array.isArray(material) ? material : material ? [material] : []) {
-      for (const valor of Object.values(m)) {
-        if (!(valor instanceof THREE.Texture) || hechas.has(valor)) continue;
-        hechas.add(valor);
-        const img = valor.image as (CanvasImageSource & { width: number; height: number }) | undefined;
-        if (!img || img.width <= maximo || img.height <= maximo) continue;
-        const k = maximo / Math.max(img.width, img.height);
-        const lienzo = document.createElement("canvas");
-        lienzo.width = Math.round(img.width * k);
-        lienzo.height = Math.round(img.height * k);
-        lienzo.getContext("2d")!.drawImage(img, 0, 0, lienzo.width, lienzo.height);
-        (img as { close?: () => void }).close?.(); // libera la copia grande (ImageBitmap)
-        valor.image = lienzo;
-        valor.needsUpdate = true;
-      }
-    }
-  });
-}
+const h = (v: VRM, hueso: "leftUpperArm" | "rightUpperArm" | "leftLowerArm" | "rightLowerArm") => v.humanoid.getNormalizedBoneNode(hueso);
 
 export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -69,7 +47,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
       alFallar(`No se pudo iniciar WebGL: ${(e as Error).message}`);
       return;
     }
-    renderer.setPixelRatio(1); // más nítido con 2, pero gasta el doble de memoria y de GPU
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // máxima calidad mientras está a la vista
     renderer.setSize(el.clientWidth, el.clientHeight, false);
     renderer.setClearColor(0x000000, 0);
 
@@ -77,6 +55,16 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
     const camara = new THREE.PerspectiveCamera(22, el.clientWidth / el.clientHeight, 0.1, 20);
     escena.add(new THREE.DirectionalLight(0xffffff, Math.PI).translateZ(2).translateY(2));
     escena.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+    // Punto al que mira: sigue al ratón (suavizado) dentro de un rango pequeño.
+    const mirada = new THREE.Object3D();
+    escena.add(mirada);
+    mirada.position.set(0, 1.4, 2);
+    const objetivoMirada = new THREE.Vector3(0, 1.4, 2);
+    const alMoverRaton = (e: MouseEvent) => {
+      objetivoMirada.set(((e.clientX / window.innerWidth) - 0.5) * 3, 1.4 - ((e.clientY / window.innerHeight) - 0.5) * 1.5, 2);
+    };
+    window.addEventListener("mousemove", alMoverRaton);
 
     let vrm: VRM | null = null;
     let cancelado = false;
@@ -89,10 +77,10 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
         vrm = gltf.userData.vrm as VRM;
         VRMUtils.rotateVRM0(vrm); // no hace nada en VRM 1.0; corrige los VRM 0.x
         // Los VRM salen en «T»: bajamos los brazos.
-        const h = vrm.humanoid;
-        h.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.2);
-        h.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.2);
-        reducirTexturas(vrm.scene);
+        const hum = vrm.humanoid;
+        hum.getNormalizedBoneNode("leftUpperArm")?.rotation.set(0, 0, -1.2);
+        hum.getNormalizedBoneNode("rightUpperArm")?.rotation.set(0, 0, 1.2);
+        if (vrm.lookAt) vrm.lookAt.target = mirada; // los ojos siguen al ratón
         escena.add(vrm.scene);
         // Encuadre: cuerpo completo, mirando de frente.
         camara.position.set(0, 0.84, 4.35);
@@ -119,9 +107,8 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
       id = requestAnimationFrame(bucle);
       if (document.hidden) return; // ventana oculta: no dibujamos
       const dt = Math.min(reloj.getDelta(), 0.1);
-      // Máximo ~30 fotogramas por segundo (a 60 gastaba el doble de CPU/GPU sin que se note).
+      // Con Chip a la vista, 60 fps. Cuando se esconde, App desmonta este componente y se libera todo.
       acumulado += dt;
-      if (acumulado < 1 / 30) return;
       const paso = acumulado;
       acumulado = 0;
       const t = reloj.elapsedTime;
@@ -151,6 +138,19 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
           cabeza.rotation.z += ((est === "pensando" ? 0.12 : 0) + Math.sin(t * 0.8) * 0.02 - cabeza.rotation.z) * Math.min(1, dt * 5);
           cabeza.rotation.x += (inclinar - cabeza.rotation.x) * Math.min(1, dt * 5);
         }
+        // Brazos: reposo con el codo algo doblado y un balanceo suave; en «alerta» levanta la mano y saluda.
+        const izq = h(vrm, "leftUpperArm"), der = h(vrm, "rightUpperArm");
+        const izqB = h(vrm, "leftLowerArm"), derB = h(vrm, "rightLowerArm");
+        const k = Math.min(1, dt * 6);
+        const respira = Math.sin(t * 1.6) * 0.03;
+        if (izq) izq.rotation.z += (-1.35 - respira - izq.rotation.z) * k;
+        if (izqB) izqB.rotation.y += (-0.25 - izqB.rotation.y) * k;
+        if (der) der.rotation.z += ((est === "alerta" ? -1.0 : 1.35 + respira) - der.rotation.z) * k;
+        if (derB) derB.rotation.y += ((est === "alerta" ? 0.5 + Math.sin(t * 10) * 0.35 : 0.25) - derB.rotation.y) * k;
+        // Cuerpo: se inclina hacia ti al escuchar y da un saltito cuando está contenta/hablando.
+        vrm.scene.position.y = est === "feliz" || habla ? Math.abs(Math.sin(t * 6)) * 0.015 : 0;
+        vrm.scene.rotation.y += ((est === "escuchando" ? 0.12 : Math.sin(t * 0.5) * 0.05) - vrm.scene.rotation.y) * Math.min(1, dt * 3);
+        mirada.position.lerp(objetivoMirada, Math.min(1, dt * 4));
         vrm.update(paso);
       }
       renderer.render(escena, camara);
@@ -159,6 +159,7 @@ export function Personaje3D({ estado, hablando, alHacerClic, alFallar }: Props) 
 
     return () => {
       cancelado = true;
+      window.removeEventListener("mousemove", alMoverRaton);
       cancelAnimationFrame(id);
       if (vrm) VRMUtils.deepDispose(vrm.scene);
       renderer.dispose();

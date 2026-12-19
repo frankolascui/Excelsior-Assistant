@@ -337,3 +337,5 @@ body,
 /* ---------- Avatar 3D ---------- */
 .personaje-caja-3d { height: 400px; width: 260px; }
 .personaje3d { width: 260px; height: 400px; animation: none; }
+.cabecera-texto { flex: 1; }
+.panel button.ocultar { margin: 0; }

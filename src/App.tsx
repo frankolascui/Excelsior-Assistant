@@ -132,10 +132,13 @@ export default function App() {
           <>
             <header className="cabecera">
               <img src={avatar.sprites[estado]} alt="" className="cabecera-cara" />
-              <div>
+              <div className="cabecera-texto">
                 <strong>{avatar.nombre}</strong>
                 <div className="suave">{textoEstado[estado]}</div>
               </div>
+              <button className="enlace ocultar" onClick={esconderse.esconderAhora} title="Esconder a Chip (vuelve con Ctrl+Alt+C o desde el icono junto al reloj)">
+                Ocultar
+              </button>
             </header>
             <nav className="pestanas">
               <button className={pestana === "hablar" ? "activa" : ""} onClick={() => setPestana("hablar")}>💬 Hablar</button>
@@ -176,7 +179,7 @@ export default function App() {
           <Login />
         )}
       </section>
-      {fallo3d !== null ? (
+      {fallo3d !== null || esconderse.oculto ? (
         <Personaje avatar={avatar} estado={estado} alHacerClic={() => setAbierto(!abierto)} />
       ) : (
         <Personaje3D estado={estado} hablando={hablando} alHacerClic={() => setAbierto(!abierto)} alFallar={alFallar3d} />
