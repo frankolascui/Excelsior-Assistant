@@ -12,14 +12,15 @@ body,
   font-size: 13px;
 }
 
-/* Columna: panel arriba, robot abajo. */
+/* Fila: el panel a la izquierda y el personaje a la derecha, los dos pegados abajo.
+   Así el personaje puede ser alto sin que la ventana crezca por encima del panel. */
 .escenario {
   width: 100%;
   height: 100%;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   justify-content: flex-end;
-  align-items: center;
+  align-items: flex-end;
 }
 
 /* ---------- Robot ---------- */
@@ -335,8 +336,8 @@ body,
 }
 
 /* ---------- Avatar 3D ---------- */
-.personaje-caja-3d { height: 400px; width: 260px; }
-.personaje3d { width: 260px; height: 400px; animation: none; }
+.personaje-caja-3d { height: 720px; width: 300px; }
+.personaje3d { width: 300px; height: 720px; animation: none; }
 .cabecera-texto { flex: 1; }
 .panel button.ocultar { margin: 0; }
 .lienzo3d { width: 100%; height: 100%; display: block; }

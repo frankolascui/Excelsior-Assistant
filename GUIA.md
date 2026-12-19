@@ -357,7 +357,7 @@ Chip ahora dibuja un modelo 3D si existe el archivo `public/avatares/vtuber/mode
 
 **El .vrm NO está en GitHub** (su licencia prohíbe redistribuirlo y el repo es público). Copia tu archivo en esa ruta con ese nombre exacto.
 
-Pasos: `git pull`, `npm install` (hay librerías nuevas: three y @pixiv/three-vrm), copia el `.vrm` y reinicia `npm run tauri dev` (la ventana ahora mide 340×800).
+Pasos: `git pull`, `npm install` (hay librerías nuevas: three y @pixiv/three-vrm), copia el `.vrm` y reinicia `npm run tauri dev` (la ventana ahora mide 640×760).
 
 **Memoria:** con Chip a la vista va a máxima calidad (texturas originales, 60 fps). Al esconderse (botón «Ocultar» del panel o a los 2 min sin usarlo) el 3D se descarga de memoria y se vuelve a cargar al reaparecer. Los minutos se cambian en Ajustes.
 
